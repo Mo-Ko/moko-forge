@@ -32,11 +32,6 @@ everything after it is not.
 | Node | 18+ | 22 |
 | Python | 3.10 | 3.12 |
 
-**Apple Silicon and macOS only.** The pipeline assumes Homebrew paths, the
-keg-only `ffmpeg-full` build, and Apple-native speech synthesis. It will not run
-on Linux or Windows without work, and `setup_check.py` says so rather than
-failing halfway through.
-
 Measured peak memory during narration is **1.08 GB**, which is the heaviest
 stage; a browser and ffmpeg run at other times, not simultaneously with it. 8 GB
 is genuinely workable.
@@ -49,6 +44,33 @@ is genuinely workable.
 | Chrome for Testing | 551 MB |
 | Kokoro weights + spaCy model, downloaded on first run | 653 MB |
 | `ffmpeg-full` | 57 MB |
+
+## Platform support
+
+**Today: macOS on Apple Silicon.** The plugin will *install* anywhere Claude Code
+runs, because installing is just fetching files. It will then stop at
+`setup_check.py` with a clear message rather than failing halfway through a
+render.
+
+The core is portable; the toolchain detection is not. Four things are
+macOS-specific, and they are all small:
+
+| What | Where | Linux / Windows situation |
+|---|---|---|
+| Homebrew ffmpeg path | `scripts/lib.py`, `scripts/lib.mjs` | Already falls back to `ffmpeg` on `PATH` **if that build has libass**. A distro ffmpeg usually does, so Linux may need no change here at all. |
+| Platform gate and `brew` | `scripts/setup_check.py` | Needs an `apt`/`dnf`/`winget` branch. The packages themselves (`ffmpeg`, `espeak-ng`, `woff2`) exist on Linux; on Windows `espeak-ng` and `woff2` are more awkward. |
+| Cached Chrome path | `scripts/lib.mjs` | Hardcodes `chrome-mac-arm64/Google Chrome for Testing.app`. Linux is `chrome-linux64/chrome`, Windows `chrome-win64/chrome.exe`. A one-function change. |
+| `afplay` in an audition hint | `scripts/narrate.py` | Cosmetic. One printed line. |
+
+Everything else already runs cross-platform: Kokoro and torch, puppeteer and
+Chrome, ffmpeg, and every browser-side script.
+
+**Realistic effort:** Linux is a modest job, mostly `setup_check.py` and the
+Chrome path. Windows is harder, mainly because `espeak-ng` (Kokoro's phonemiser)
+and `woff2_decompress` are not one-command installs there.
+
+Contributions welcome. If you run this on Linux, the honest first step is to try
+it and see how far it gets before `setup_check.py` objects.
 
 ## What it installs, and what it will not
 
