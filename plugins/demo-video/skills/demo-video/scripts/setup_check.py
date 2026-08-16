@@ -69,6 +69,12 @@ def check(venv: Path) -> dict:
     state["espeak"] = have("espeak-ng")
     state["woff2"] = have("woff2_decompress")
 
+    # A browser is only guaranteed if the project being filmed carries
+    # puppeteer. When it does not, the skill needs its own copy, and that copy
+    # is not shipped: it is 29MB of node_modules plus a Chrome download, which
+    # has no business living in a git repository.
+    state["puppeteer"] = (SKILL_ROOT / "node_modules" / "puppeteer").is_dir()
+
     py = venv / "bin" / "python"
     state["venv"] = py.exists()
     state["kokoro"] = False
@@ -118,6 +124,12 @@ def report(state: dict, venv: Path) -> list[str]:
         stamp_fail("kokoro", f"local TTS not importable from {venv}")
         missing.append("kokoro")
 
+    if state["puppeteer"]:
+        stamp_ok("puppeteer", "skill-local fallback browser driver")
+    else:
+        stamp_warn("puppeteer", "no fallback; only projects that carry puppeteer can be filmed")
+        missing.append("puppeteer")
+
     return missing
 
 
@@ -145,6 +157,16 @@ def install(missing: list[str], venv: Path) -> int:
         rc = subprocess.run([str(pip), "install", *PIP_PACKAGES]).returncode
         if rc != 0:
             return rc
+
+    if "puppeteer" in missing:
+        if not have("npm"):
+            print("\nnpm is required to install the fallback browser driver.")
+        else:
+            print("\nInstalling a skill-local puppeteer (reuses any Chrome already cached)")
+            rc = subprocess.run(["npm", "install", "--silent", "puppeteer"],
+                                cwd=str(SKILL_ROOT)).returncode
+            if rc != 0:
+                return rc
 
     if "node" in missing:
         print("\nnode is missing. Install it yourself rather than through this script:")
