@@ -96,6 +96,13 @@ Ask for these together, in one round, with sensible suggestions prefilled:
 
 - **Identity for the cards** — name and personal site. Suggest `git config
   user.name` and let them correct it.
+- **Where the demo will be published** — README, Upwork or freelance portfolio,
+  LinkedIn, a job application; they can pick several. This answer decides which
+  deliverables step 8 produces and, more importantly, who the written copy is
+  for: an Upwork client reads outcomes, a LinkedIn feed reads story, a README
+  reads facts. Asking now costs one line; asking after the video exists means
+  rewriting copy that could have been written for the right reader the first
+  time.
 - **How to start the app** (web strategy) — propose the exact commands from
   `package.json`, `docker-compose.yml`, a Procfile or the README, and the URL
   and health endpoint you expect. Start them once they confirm, and shut down
@@ -212,12 +219,25 @@ wrong.
 
 ### 8. Hand over the deliverables
 
-Alongside `out/demo.mp4`, produce:
+Alongside `out/demo.mp4`, always produce:
 
 - **A README embed snippet.** A relative-path video tag or link, ready to paste.
-- **A social crop** via `--social 9:16` when they want LinkedIn or Shorts reach.
-- **Draft post text.** Short, plain, links in the body. Links belong in the post
-  where they are clickable, not burned into a frame where nobody can click them.
+- **Screenshots.** Three to five full-resolution stills, chosen rather than
+  sampled: the title card, the argument beat, and the payoff. The storyboard
+  stage already wrote one per beat to `<workspace>/storyboard/<beat-id>.png`;
+  copy the chosen ones into `out/` with names that say what they show. Every
+  platform that takes a video also takes images, and a still is what survives
+  when autoplay does not.
+
+Then write the copy for each destination gathered in step 3. The video is the
+same; the reader is not:
+
+| Destination | What to write |
+|---|---|
+| Upwork / freelance portfolio | A client-facing description: the problem, the outcome, what you personally built. Lead with the result, not the stack — a client buys the outcome and hires the skills. |
+| LinkedIn or other social | A short post: one-line hook, two or three sentences of story, link in the body where it is clickable rather than burned into a frame. Render the `--social 9:16` crop to go with it. |
+| README / GitHub | Facts: what it does, the embed snippet, one screenshot below the video for readers whose connection never plays it. |
+| Job application | One tight paragraph tying the demo to the role: what the video proves you can do, in the vocabulary of the posting. |
 
 Then tell them the measured facts — duration, size, loudness, what verify
 reported — and what you deliberately left out.
