@@ -61,6 +61,14 @@ cold-agent evidence — the two gaps listed under Correctness below.
       and capture `timing.json` from the task notifications as runs finish.
 - [ ] Aggregate with `python -m scripts.aggregate_benchmark` and review both
       tabs in the eval viewer (`generate_review.py`).
+- [ ] Retroactively test the untested step-3/step-8 edit (publish-destination
+      question, screenshots, per-platform copy). It shipped in violation of
+      writing-skills' Iron Law — no failing test was run first — so watch a
+      cold agent run an eval and confirm it asks where the demo will be
+      published in the step-3 round, copies the chosen stills into `out/`, and
+      tailors the copy to the named destination rather than emitting the old
+      generic post text. If it does not, the wording needs tightening, not the
+      agent blaming.
 - [ ] Fold what the transcripts show back into `SKILL.md`, then tick the two
       Correctness bullets this pass covers.
 
