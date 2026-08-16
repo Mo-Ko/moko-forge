@@ -43,6 +43,27 @@ one composition.
 - [ ] Ambient Gradient is deliberately excluded: it needs blur, which is GPU
       path dependent and would cost byte-identical reproducibility.
 
+## Finish eval iteration-1
+
+The eval workspace (`~/.claude/skills/demo-video-workspace/iteration-1/`) is
+half-run: one eval has both arms complete, the others stalled after metadata,
+and nothing was ever graded. One pass through the skill-creator loop closes
+this, and it also forces `surface.py` to execute and produces the first
+cold-agent evidence — the two gaps listed under Correctness below.
+
+- [ ] Draft assertions for the three committed evals in `evals/evals.json` —
+      every `eval_metadata.json` currently has `"assertions": []`. Include one
+      for the step-8 deliverables: three to five stills copied into `out/` and
+      copy tailored to the destination the user named.
+- [ ] Run the missing arms. `no-ui-library` end to end is the priority: it
+      exercises `surface.py` and the `code` strategy for the first time.
+- [ ] Grade each run into `grading.json` (fields `text`, `passed`, `evidence`)
+      and capture `timing.json` from the task notifications as runs finish.
+- [ ] Aggregate with `python -m scripts.aggregate_benchmark` and review both
+      tabs in the eval viewer (`generate_review.py`).
+- [ ] Fold what the transcripts show back into `SKILL.md`, then tick the two
+      Correctness bullets this pass covers.
+
 ## Correctness gaps
 
 - [ ] `verify.py` should assert card-frame determinism by hashing a few frames.
