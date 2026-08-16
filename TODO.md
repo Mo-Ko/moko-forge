@@ -56,6 +56,24 @@ one composition.
       was driven by someone who had just written it, which is the worst possible
       test of whether the instructions stand alone.
 
+## Cross-platform support
+
+Needed before this is genuinely usable by anyone who is not on a Mac.
+
+- [ ] `setup_check.py`: branch on platform and use `apt`/`dnf` instead of
+      `brew`. The packages exist on Linux; the gate is the only blocker.
+- [ ] `lib.mjs` `cachedChromes()`: the cached-Chrome path is hardcoded to
+      `chrome-mac-arm64/Google Chrome for Testing.app`. Linux is
+      `chrome-linux64/chrome`, Windows `chrome-win64/chrome.exe`.
+- [ ] Verify the ffmpeg fallback actually works on Linux. `lib.py` already falls
+      back to `ffmpeg` on `PATH` when that build has the needed filters, so a
+      distro ffmpeg with libass may need no change at all - worth confirming
+      rather than assuming.
+- [ ] `narrate.py` prints an `afplay` hint. Cosmetic, but wrong everywhere else.
+- [ ] Windows is the harder case: `espeak-ng` (Kokoro's phonemiser) and
+      `woff2_decompress` are not one-command installs there. Decide whether to
+      support it properly or say plainly that it is unsupported.
+
 ## Smaller things
 
 - [ ] Cheap repo understanding. Currently the model reads its way through the

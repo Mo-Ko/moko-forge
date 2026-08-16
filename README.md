@@ -18,6 +18,33 @@ For local development, point the marketplace at a checkout instead:
 /plugin marketplace add /path/to/moko-forge
 ```
 
+## Platform support
+
+**Today: macOS on Apple Silicon.** The plugin will *install* anywhere Claude Code
+runs, because installing is just fetching files. It will then stop at
+`setup_check.py` with a clear message rather than failing halfway through a
+render.
+
+The core is portable; the toolchain detection is not. Four things are
+macOS-specific, and they are all small:
+
+| What | Where | Linux / Windows situation |
+|---|---|---|
+| Homebrew ffmpeg path | `scripts/lib.py`, `scripts/lib.mjs` | Already falls back to `ffmpeg` on `PATH` **if that build has libass**. A distro ffmpeg usually does, so Linux may need no change here at all. |
+| Platform gate and `brew` | `scripts/setup_check.py` | Needs an `apt`/`dnf`/`winget` branch. The packages themselves (`ffmpeg`, `espeak-ng`, `woff2`) exist on Linux; on Windows `espeak-ng` and `woff2` are more awkward. |
+| Cached Chrome path | `scripts/lib.mjs` | Hardcodes `chrome-mac-arm64/Google Chrome for Testing.app`. Linux is `chrome-linux64/chrome`, Windows `chrome-win64/chrome.exe`. A one-function change. |
+| `afplay` in an audition hint | `scripts/narrate.py` | Cosmetic. One printed line. |
+
+Everything else already runs cross-platform: Kokoro and torch, puppeteer and
+Chrome, ffmpeg, and every browser-side script.
+
+**Realistic effort:** Linux is a modest job, mostly `setup_check.py` and the
+Chrome path. Windows is harder, mainly because `espeak-ng` (Kokoro's phonemiser)
+and `woff2_decompress` are not one-command installs there.
+
+Contributions welcome. If you run this on Linux, the honest first step is to try
+it and see how far it gets before `setup_check.py` objects.
+
 ## Plugins
 
 ### demo-video
