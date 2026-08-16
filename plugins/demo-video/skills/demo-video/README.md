@@ -1,0 +1,107 @@
+# Skill: demo-video
+
+Part of the **demo-video** plugin. See the plugin README for requirements,
+installation and platform support; this file is about using the skill.
+
+## Invoking it
+
+There is nothing to type. Ask for what you want:
+
+> make a demo video for this repo
+> I need something for the top of my README
+> record a walkthrough of this app for LinkedIn
+> re-record the demo, the UI changed
+
+## The workflow
+
+Eight stages. Everything before the approval checkpoint is cheap; everything
+after it is not, which is why the checkpoint sits where it does.
+
+| | Stage | What happens |
+|---|---|---|
+| 0 | Toolchain | `setup_check.py` reports what is missing, installs only with consent |
+| 1 | Understand | Reads the repo and states its understanding **before** planning |
+| 2 | Strategy | `web`, `terminal` or `code`, chosen by what the project's users look at |
+| 3 | Gather | Identity for the cards, how to start the app, anything costing quota |
+| 4 | Plan | Writes `demo.json`, then derives the palette and fonts from the project |
+| 5 | Narrate | Local TTS; prints each beat's real duration to tune against |
+| 6 | **Approve** | Probe every selector, render a storyboard, **stop for you** |
+| 7 | Record, assemble, verify | Capture, cut, and a measured pass/fail gate |
+
+## Files it writes
+
+Everything lands in `~/.demo-videos/<repo-name>/`. **The repository being filmed
+is never written to**, so a demo can be made of a repo you only have read access
+to.
+
+```
+~/.demo-videos/<repo>/
+  demo.json          the plan: every shot, what is said, what is clicked
+  storyboard.png     one frame per beat, for the approval checkpoint
+  probe/             a screenshot of every element the plan targets
+  audio/ timings/    narration and its word-level timings
+  cards/ clips/      rendered cards and per-beat capture
+  out/demo.mp4       the finished video
+  out/demo-social.mp4  optional 9:16 or 1:1 crop
+  out/captions.srt
+```
+
+## Scripts
+
+Each takes `--plan` and `--workspace`. They run from the skill directory and are
+not copied into your project.
+
+| Script | Stage |
+|---|---|
+| `setup_check.py` | toolchain report, consented install |
+| `theme.mjs` | derive palette and fonts from the project (`--write` merges into the plan) |
+| `narrate.py` | narration + word timings (`--audition` compares voices) |
+| `captions.py` | ASS + SRT from those timings |
+| `cards.mjs` | animated title and closing cards, captured deterministically |
+| `probe.mjs` | resolves every selector, reports ambiguity |
+| `storyboard.mjs` | contact sheet of each beat's end state |
+| `surface.py` | builds a terminal or editor surface for projects with no UI |
+| `record.mjs` | browser capture with a synthetic cursor |
+| `build.py` | zoom, transitions, captions, encode, social crop |
+| `verify.py` | measured pass/fail gate |
+
+## References
+
+Read the one matching your project before writing a plan; each describes a
+genuinely different capture approach.
+
+- `references/plan-schema.md` — the plan format, every action verb, a worked example
+- `references/web-app.md` — browser capture, selectors, app startup, fonts
+- `references/cli-tool.md` — terminal capture for CLI tools
+- `references/library-api.md` — code-and-output demos for projects with no UI
+
+## When something goes wrong
+
+**Captions are in the wrong font.** libass cannot read `.woff2`. Decode the
+project's font to `.ttf` into `<workspace>/fonts/` and `build.py` will find it.
+
+**A beat filmed the wrong thing.** Almost always an unscoped text selector
+matching a nav or sidebar entry earlier in the DOM. Run `probe.mjs`; fix
+anything it grades `ambiguous` by adding a `within` scope.
+
+**"Could not find Chrome (ver. X)."** A puppeteer copy pinned a browser that was
+never downloaded. `launchBrowser` falls back to any cached build, so this only
+surfaces when none exists: `npx puppeteer browsers install chrome`.
+
+**Dead air in the finished cut.** A beat's visuals ran out before its narration.
+Lengthen the actions rather than the tolerance.
+
+**A panel is too small to read.** Do not zoom harder. Browser screencast delivers
+frames at CSS viewport size regardless of `deviceScaleFactor`, so there is no
+higher-resolution master to crop into. Widen the panel at capture time using a
+stored UI preference in `config.localStorage`.
+
+## Known gaps
+
+- `surface.py` has never been run; the `terminal` and `code` strategies are
+  written but unexercised.
+- Variety across videos comes from palette and transitions only. One card
+  layout, so two demos still share a composition.
+- No cold-agent evaluation. Everything it has produced was driven by whoever
+  wrote it, which is the weakest possible test of whether these instructions
+  stand on their own.

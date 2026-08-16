@@ -7,15 +7,24 @@ lists what it offers, and each plugin lives under `plugins/`.
 
 ## Install
 
+Inside Claude Code, add the marketplace once, then install whichever plugins you
+want:
+
 ```
 /plugin marketplace add Mo-Ko/moko-forge
 /plugin install demo-video@moko-forge
 ```
 
-For local development, point the marketplace at a checkout instead:
+Check it worked with `/plugin` — installed plugins and the skills they bring
+appear in the list. Skills are invoked by describing what you want rather than
+by name, so after installing `demo-video` you can just say *"make a demo video
+for this repo"*.
+
+Update later, or work against a local checkout:
 
 ```
-/plugin marketplace add /path/to/moko-forge
+/plugin marketplace update moko-forge
+/plugin marketplace add /path/to/moko-forge     # local development
 ```
 
 ## Platform support
@@ -45,12 +54,24 @@ and `woff2_decompress` are not one-command installs there.
 Contributions welcome. If you run this on Linux, the honest first step is to try
 it and see how far it gets before `setup_check.py` objects.
 
-## Plugins
+## Plugins and skills
 
 ### demo-video
 
 Turns a local repository into a short narrated, captioned demo video suitable
-for the top of a README, a LinkedIn post, or a job application.
+for the top of a README, a LinkedIn post, or a job application. Everything runs
+on your machine: no API keys, no paid tiers, nothing uploaded.
+
+**Skills in this plugin**
+
+| Skill | What it does | Say something like |
+|---|---|---|
+| `demo-video` | Understands a repo, plans the shots, records the app, and assembles a finished MP4 with animated title and closing cards | *"make a demo video for this repo"*, *"I need a video for my README"*, *"record a walkthrough for LinkedIn"* |
+
+**Documentation**
+
+- Plugin: [`plugins/demo-video/README.md`](plugins/demo-video/README.md) — requirements, what it installs, platform support
+- Skill: [`plugins/demo-video/skills/demo-video/README.md`](plugins/demo-video/skills/demo-video/README.md) — the workflow, scripts, troubleshooting
 
 The whole pipeline is local and free. Narration comes from Kokoro-82M running on
 device, which matters for a reason beyond cost: its per-token timings map onto
@@ -79,6 +100,35 @@ Python environment for the TTS. `scripts/setup_check.py` reports what is missing
 and installs it only with consent.
 
 See `plugins/demo-video/skills/demo-video/SKILL.md`.
+
+## Dependency licences
+
+Nothing is vendored here. Plugins install their tools onto your machine and
+invoke them, which is why this repository can carry a permissive licence while
+some of the tools it calls are copyleft.
+
+| Permissive | |
+|---|---|
+| kokoro, misaki, Kokoro-82M weights, transformers, puppeteer | Apache-2.0 |
+| soundfile, torch, numpy | BSD-3-Clause |
+| spaCy, woff2 | MIT |
+
+| Copyleft | | How it is used |
+|---|---|---|
+| ffmpeg-full | GPL-3.0-or-later | invoked as a subprocess |
+| espeak-ng | GPL-3.0-or-later | loaded by Kokoro's phonemiser |
+| phonemizer-fork | GPL-3.0-or-later | imported in-process by kokoro |
+| num2words | LGPL | library use |
+
+Chrome for Testing is proprietary (Google's terms), free to use, and downloaded
+by puppeteer.
+
+Invoking a GPL program through its CLI does not make the caller a derivative
+work, which is why plenty of permissively-licensed tools shell out to ffmpeg.
+**If you ever bundle these binaries into a distributable** - a Docker image, a
+PyInstaller build, an installer package - you would be *distributing* GPL code
+and the obligations would attach to the whole work. Keep them as things the user
+installs. Conventional reading, not legal advice.
 
 ## Notes
 
