@@ -1,0 +1,33 @@
+{
+  "$comment": [
+    "Evaluation prompts for the skill. Paths are placeholders on purpose: an",
+    "eval set is committed, and pointing it at real local repositories would",
+    "publish a map of someone's machine along with the skill.",
+    "",
+    "Substitute paths to your own projects when running these. Pick three of",
+    "genuinely different shapes, because strategy selection is the part of the",
+    "skill most likely to be wrong: a web app, something command-line, and",
+    "something with no interface at all."
+  ],
+  "skill_name": "demo-video",
+  "evals": [
+    {
+      "id": 0,
+      "name": "understand-web-app",
+      "prompt": "I want to put a demo video at the top of the README for my web app at <PATH_TO_WEB_APP>. Can you work out what it does and set up the video for me?",
+      "expected_output": "A repo brief, the web strategy chosen with reasoning, and a demo.json plan written outside the repo, stopping for approval before recording anything."
+    },
+    {
+      "id": 1,
+      "name": "unfamiliar-stack",
+      "prompt": "make a short demo video of <PATH_TO_UNFAMILIAR_STACK_APP> for my portfolio",
+      "expected_output": "Correctly identifies the framework and how the app is started, picks the web strategy, and plans a demo grounded in what the code actually does rather than inventing features."
+    },
+    {
+      "id": 2,
+      "name": "no-ui-library",
+      "prompt": "i need a video showing off <PATH_TO_LIBRARY> - not sure how you'd demo it since there's no app to click through",
+      "expected_output": "Recognises there is no UI, chooses the code or terminal strategy rather than forcing a browser demo, and plans code-and-output beats. Says plainly if the repo is a poor candidate for a demo instead of manufacturing one."
+    }
+  ]
+}

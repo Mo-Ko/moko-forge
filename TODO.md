@@ -1,0 +1,69 @@
+# TODO
+
+Ordered by what would actually change the output, not by effort.
+
+## Config file and voice selection
+
+The largest unbuilt piece, and the one requested explicitly.
+
+- [ ] `~/.config/demo-video/config.json` for everything except identity, which
+      is asked per run by choice. Should cover: voice, caption style (font,
+      size, position, scrim opacity), pacing (words-per-second budget,
+      transition lengths, default holds, wait-compression target), encode
+      settings (CRF, preset, target LUFS, resolution, fps), and which
+      deliverables to produce.
+- [ ] Plan-level overrides win over config, config wins over built-in defaults.
+      Keep the precedence explicit in `SKILL.md`; a silent three-way merge is
+      hard to debug when a value is not what you expected.
+- [ ] Voice browser. Kokoro ships dozens (`bm_*` British, `am_*` American, and
+      so on). `narrate.py --audition` already renders one line in a handful of
+      candidates; extend it to list everything available and to accept a speed
+      setting.
+- [ ] Per-beat voice override in the plan. Probably a gimmick for a closing
+      line, but cheap once voices are configurable, and worth trying once before
+      deciding it is a gimmick.
+- [ ] Decide what happens when a configured voice is not installed: fall back
+      with a warning, or refuse. Falling back silently would mean a video
+      narrated in the wrong voice with nothing saying so, which is the same
+      class of failure as the palette bug.
+
+## Style packs
+
+Variety today comes from palette and transition only, so two videos still share
+one composition.
+
+- [ ] Terminal / Phosphor: near-black, monospace, discrete `steps()` typing
+      rather than easing, blinking block cursor, CSS scanlines.
+- [ ] Blueprint / Schematic: hairline grid, SVG paths that draw themselves via
+      `stroke-dashoffset`, linear easing so it reads as mechanical.
+- [ ] Swiss Poster: flat saturated blocks, enormous type uncovered by
+      `clip-path` masks rather than faded, 350-450ms and confident.
+- [ ] Pack chosen deterministically from the repo hash, same mechanism as the
+      transition. Store the choice in the plan so it is visible and overridable.
+- [ ] Ambient Gradient is deliberately excluded: it needs blur, which is GPU
+      path dependent and would cost byte-identical reproducibility.
+
+## Correctness gaps
+
+- [ ] `verify.py` should assert card-frame determinism by hashing a few frames.
+      The frame-0 fix (a throwaway capture at a *different* animation time) is
+      empirical, not explained, so a Chrome update could regress it silently.
+      Better to fail loudly than to ship a video nobody knows drifted.
+- [ ] `surface.py` has never been executed. The `terminal` and `code` strategies
+      are written but unexercised, and every other script in this skill had a
+      bug on first run.
+- [ ] No cold-agent evaluation has been done. Everything the skill has produced
+      was driven by someone who had just written it, which is the worst possible
+      test of whether the instructions stand alone.
+
+## Smaller things
+
+- [ ] Cheap repo understanding. Currently the model reads its way through the
+      tree, which dominates token cost. A documented procedure in `SKILL.md`
+      was the chosen approach over a script; it still needs writing.
+- [ ] Cache the repo brief and plan per commit so a re-render after a UI change
+      skips understanding entirely.
+- [ ] Quiet-by-default script output with `--verbose` to restore it. Every line
+      of ffmpeg chatter is context the model pays for.
+- [ ] README embed snippet and draft post text are described in `SKILL.md` but
+      have no tooling behind them.
