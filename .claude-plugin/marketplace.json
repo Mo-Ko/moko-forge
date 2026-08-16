@@ -1,0 +1,19 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "moko-forge",
+  "description": "Mohsin Kokab's Claude Code plugins: tools built for real work rather than demos of themselves.",
+  "owner": {
+    "name": "Mohsin Kokab"
+  },
+  "plugins": [
+    {
+      "name": "demo-video",
+      "description": "Produce a narrated, captioned demo video of a local code repository. Understands the project, plans the shots, records the app and assembles a finished MP4 with animated title and closing cards derived from the project's own palette and typefaces.",
+      "author": {
+        "name": "Mohsin Kokab"
+      },
+      "category": "productivity",
+      "source": "./plugins/demo-video"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+
+# Workspaces the skill writes to live outside any repo, but guard anyway.
+out/
+demo-video-workspace/

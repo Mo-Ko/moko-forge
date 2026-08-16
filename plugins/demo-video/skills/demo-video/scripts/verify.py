@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""
+Stage: verification. Run this before telling anyone the video is done.
+
+Measures the finished file against the things that actually decide whether a
+demo looks professional, and prints a pass/fail table. Exits non-zero if a
+must-pass check fails, so "done" is a measurement rather than an impression.
+
+The checks, and why each is here:
+
+  container       1920x1080 H.264 yuv420p at the target fps. yuv420p matters
+                  because JPEG-sourced pipelines drift to full-range yuvj420p,
+                  which shifts levels on players that honour the tag.
+  faststart       moov atom before mdat, so the file streams instead of
+                  requiring a full download before playback.
+  loudness        integrated LUFS within tolerance of the target. Raw TTS is
+                  inconsistent; -16 LUFS is the web/streaming convention and is
+                  what makes the video sit correctly next to other content.
+  captions        a soft subtitle track is present. Burned captions serve
+                  autoplay; the soft track serves accessibility and search.
+  dead air        spans of byte-identical frames. This is the single clearest
+                  amateur/professional tell in a screencast. Measured at high
+                  sensitivity so that small motion (a drifting cursor) counts as
+                  alive, and only genuinely frozen frames are reported.
+  language        em dashes and the vocabulary that reads as machine-drafted, in
+                  every caption the viewer will see. Cheap to check, and the
+                  kind of thing nobody notices until someone does.
+
+Usage: verify.py --plan demo.json --workspace <dir> [--target-lufs -16] [--strict]
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lib import (  # noqa: E402
+    Workspace, base_parser, duration_of, ffprobe_for, find_ffmpeg, load_plan,
+    stamp_fail, stamp_ok, stamp_warn,
+)
+
+# Words and punctuation that read as machine-drafted to a technical audience.
+# The em dash is the loudest single tell; the rest is vocabulary that shows up
+# far more in generated prose than in how people actually describe their work.
+TELLS = {
+    "—": "em dash",
+    "–": "en dash",
+    "delve": "'delve'",
+    "seamless": "'seamless'",
+    "leverage": "'leverage'",
+    "robust": "'robust'",
+    "elevate": "'elevate'",
+    "unlock": "'unlock'",
+    "harness": "'harness'",
+    "testament": "'testament'",
+    "not just": "'not just X, but Y'",
+    "in today's": "'in today's ...'",
+    "dive into": "'dive into'",
+}
+
+DEAD_AIR_LIMIT = 1.6      # seconds; a reading hold is fine, a stall is not
+FREEZE_SENSITIVITY = "-80dB"
+
+
+class Report:
+    def __init__(self) -> None:
+        self.failures: list[str] = []
+        self.warnings: list[str] = []
+
+    def check(self, ok: bool, label: str, detail: str = "", fatal: bool = True) -> None:
+        if ok:
+            stamp_ok(label, detail)
+        elif fatal:
+            stamp_fail(label, detail)
+            self.failures.append(label)
+        else:
+            stamp_warn(label, detail)
+            self.warnings.append(label)
+
+
+def probe_streams(video: Path, ffprobe: str) -> dict:
+    out = subprocess.run(
+        [ffprobe, "-v", "error", "-show_streams", "-show_format", "-of", "json", str(video)],
+        capture_output=True, text=True,
+    ).stdout
+    return json.loads(out) if out.strip() else {}
+
+
+def integrated_lufs(video: Path, ffmpeg: str) -> float | None:
+    proc = subprocess.run(
+        [ffmpeg, "-hide_banner", "-nostats", "-i", str(video),
+         "-af", "ebur128=framelog=quiet", "-f", "null", "-"],
+        capture_output=True, text=True,
+    )
+    for line in reversed(proc.stderr.splitlines()):
+        if "I:" in line and "LUFS" in line:
+            try:
+                return float(line.split("I:")[1].split("LUFS")[0].strip())
+            except (IndexError, ValueError):
+                return None
+    return None
+
+
+def freeze_spans(video: Path, ffmpeg: str) -> list[tuple[float, float]]:
+    proc = subprocess.run(
+        [ffmpeg, "-hide_banner", "-nostats", "-i", str(video),
+         "-vf", f"freezedetect=n={FREEZE_SENSITIVITY}:d={DEAD_AIR_LIMIT}", "-f", "null", "-"],
+        capture_output=True, text=True,
+    )
+    starts, spans = [], []
+    for line in proc.stderr.splitlines():
+        if "freeze_start" in line:
+            starts.append(float(line.rsplit(":", 1)[1]))
+        elif "freeze_duration" in line and starts:
+            spans.append((starts.pop(0), float(line.rsplit(":", 1)[1])))
+    return spans
+
+
+def scan_language(texts: dict[str, str]) -> list[str]:
+    hits = []
+    for where, text in texts.items():
+        low = text.lower()
+        for token, label in TELLS.items():
+            if token in text or token in low:
+                hits.append(f"{where}: {label}")
+    return hits
+
+
+def faststart(video: Path, ffprobe: str) -> bool:
+    proc = subprocess.run([ffprobe, "-v", "trace", "-i", str(video)],
+                          capture_output=True, text=True)
+    for line in proc.stderr.splitlines():
+        if "type:'moov'" in line:
+            return True
+        if "type:'mdat'" in line:
+            return False
+    return False
+
+
+def main() -> int:
+    ap = base_parser(__doc__)
+    ap.add_argument("--target-lufs", type=float, default=-16.0)
+    ap.add_argument("--tolerance", type=float, default=1.0)
+    ap.add_argument("--strict", action="store_true",
+                    help="treat dead air and language tells as failures too")
+    args = ap.parse_args()
+
+    ffmpeg = find_ffmpeg()
+    ffprobe = ffprobe_for(ffmpeg)
+    plan = load_plan(args.plan)
+    ws = Workspace(args.workspace)
+
+    video = ws.out / "demo.mp4"
+    if not video.exists():
+        return int(print(f"error: no video at {video}. Run build.py first.") or 2)
+
+    cfg = plan.get("config", {})
+    want_fps = cfg.get("fps", 30)
+    report = Report()
+
+    print(f"Verifying {video}\n")
+
+    info = probe_streams(video, ffprobe)
+    streams = info.get("streams", [])
+    v = next((s for s in streams if s.get("codec_type") == "video"), {})
+    a = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    subs = [s for s in streams if s.get("codec_type") == "subtitle"]
+
+    dur = duration_of(video, ffmpeg)
+    size_mb = video.stat().st_size / 1_048_576
+
+    report.check(v.get("codec_name") == "h264" and v.get("width") == 1920 and v.get("height") == 1080,
+                 "container", f"{v.get('codec_name')} {v.get('width')}x{v.get('height')}")
+    report.check(v.get("pix_fmt") == "yuv420p", "pixel format",
+                 f"{v.get('pix_fmt')} (yuvj420p shifts levels on some players)")
+    actual_fps = v.get("r_frame_rate", "0/1")
+    report.check(actual_fps == f"{want_fps}/1", "frame rate", actual_fps)
+    report.check(a is not None, "audio track", a.get("codec_name") if a else "none")
+    report.check(faststart(video, ffprobe), "faststart", "moov before mdat")
+    report.check(bool(subs), "soft subtitles",
+                 subs[0].get("codec_name") if subs else "none — accessibility and search suffer",
+                 fatal=False)
+
+    lufs = integrated_lufs(video, ffmpeg)
+    if lufs is None:
+        report.check(False, "loudness", "could not measure", fatal=False)
+    else:
+        report.check(abs(lufs - args.target_lufs) <= args.tolerance,
+                     "loudness", f"{lufs:.1f} LUFS (target {args.target_lufs:g} ±{args.tolerance:g})")
+
+    spans = freeze_spans(video, ffmpeg)
+    if spans:
+        worst = max(s[1] for s in spans)
+        detail = f"{len(spans)} span(s) over {DEAD_AIR_LIMIT}s, longest {worst:.1f}s at {spans[0][0]:.1f}s"
+        report.check(False, "dead air", detail, fatal=args.strict)
+    else:
+        report.check(True, "dead air", f"no spans over {DEAD_AIR_LIMIT}s")
+
+    texts = {f"beat {b['id']}": b["narration"] for b in plan["beats"]}
+    for kind, card in (plan.get("cards") or {}).items():
+        if kind == "theme" or not isinstance(card, dict):
+            continue
+        for field in ("headline", "quiet", "sub"):
+            if card.get(field):
+                texts[f"card {kind}.{field}"] = card[field]
+    hits = scan_language(texts)
+    report.check(not hits, "language",
+                 "; ".join(hits[:4]) + (f" (+{len(hits)-4} more)" if len(hits) > 4 else "")
+                 if hits else "no em dashes or machine-drafted vocabulary",
+                 fatal=args.strict)
+
+    print(f"\n  {dur:.1f}s · {size_mb:.1f} MB · {len(plan['beats'])} beats")
+
+    if report.failures:
+        print(f"\n\033[31m{len(report.failures)} check(s) failed:\033[0m {', '.join(report.failures)}")
+        return 1
+    if report.warnings:
+        print(f"\n\033[33mPassed with {len(report.warnings)} warning(s):\033[0m {', '.join(report.warnings)}")
+        return 0
+    print("\n\033[32mAll checks passed.\033[0m")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
