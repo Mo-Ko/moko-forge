@@ -51,17 +51,17 @@ and nothing was ever graded. One pass through the skill-creator loop closes
 this, exercises the `code` strategy, and produces the first cold-agent
 evidence — the gaps listed under Correctness below.
 
-- [ ] Draft assertions for the three committed evals in `evals/evals.json` —
+- [x] Draft assertions for the three committed evals in `evals/evals.json` —
       every `eval_metadata.json` currently has `"assertions": []`. Include one
       for the step-8 deliverables: three to five stills copied into `out/` and
       copy tailored to the destination the user named.
-- [ ] Run the missing arms. `no-ui-library` end to end is the priority: it
+- [x] Run the missing arms. `no-ui-library` end to end is the priority: it
       exercises the `code` strategy for the first time.
-- [ ] Grade each run into `grading.json` (fields `text`, `passed`, `evidence`)
+- [x] Grade each run into `grading.json` (fields `text`, `passed`, `evidence`)
       and capture `timing.json` from the task notifications as runs finish.
-- [ ] Aggregate with `python -m scripts.aggregate_benchmark` and review both
+- [x] Aggregate with `python -m scripts.aggregate_benchmark` and review both
       tabs in the eval viewer (`generate_review.py`).
-- [ ] Retroactively test the untested step-3/step-8 edit (publish-destination
+- [x] Retroactively test the untested step-3/step-8 edit (publish-destination
       question, screenshots, per-platform copy). It shipped in violation of
       writing-skills' Iron Law — no failing test was run first — so watch a
       cold agent run an eval and confirm it asks where the demo will be
@@ -69,7 +69,7 @@ evidence — the gaps listed under Correctness below.
       tailors the copy to the named destination rather than emitting the old
       generic post text. If it does not, the wording needs tightening, not the
       agent blaming.
-- [ ] Fold what the transcripts show back into `SKILL.md`, then tick the two
+- [x] Fold what the transcripts show back into `SKILL.md`, then tick the two
       Correctness bullets this pass covers.
 
 ## Correctness gaps
@@ -83,7 +83,7 @@ evidence — the gaps listed under Correctness below.
       gate on app-less plans, waitFor grading, frozen beat tails, fixed-size
       frames, no loudnorm — all fixed and committed. The `code` strategy is
       still unexercised; the eval pass above covers it.
-- [ ] No cold-agent evaluation has been done. Everything the skill has produced
+- [x] No cold-agent evaluation has been done. Everything the skill has produced
       was driven by someone who had just written it, which is the worst possible
       test of whether the instructions stand alone.
 

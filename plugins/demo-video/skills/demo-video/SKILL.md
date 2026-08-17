@@ -267,6 +267,12 @@ reported — and what you deliberately left out.
 
 Collected from real failures. Each cost a full recording run to find.
 
+**A leftover dev server on the expected port poisons the theme.** Both cold
+evaluation runs against web apps found an unrelated project already serving on
+the documented port, and `theme.mjs` happily sampled the wrong app's palette.
+Check what is actually answering (`curl` it, `lsof -i :PORT`) before sampling,
+and re-derive by hand when in doubt.
+
 **Two ffmpeg builds coexist on macOS.** The default Homebrew one has no libass
 and cannot burn captions; it fails at the very last step, after capture. All
 scripts resolve `/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg` explicitly. Never
