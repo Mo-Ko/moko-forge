@@ -94,15 +94,15 @@ def ass_header(style: dict, karaoke: bool) -> str:
     secondary = style["dim"] if karaoke else style["text"]
     return f"""[Script Info]
 ScriptType: v4.00+
-PlayResX: 1920
-PlayResY: 1080
+PlayResX: {style.get("_vw", 1920)}
+PlayResY: {style.get("_vh", 1080)}
 WrapStyle: 2
 ScaledBorderAndShadow: yes
 YCbCr Matrix: TV.709
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Caption,{style['font']},{style['size']},{style['text']},{secondary},{style['scrim']},{style['scrim']},0,0,0,0,100,100,0.4,0,3,14,0,2,240,240,{style['marginV']},1
+Style: Caption,{style['font']},{style['size']},{style['text']},{secondary},{style['scrim']},{style['scrim']},0,0,0,0,100,100,0.4,0,3,14,0,2,{round(style.get('_vw', 1920) * 0.125)},{round(style.get('_vw', 1920) * 0.125)},{style['marginV']},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -152,6 +152,13 @@ def main() -> int:
     plan = load_plan(args.plan)
     ws = Workspace(args.workspace)
     style = {**DEFAULT_STYLE, **plan.get("config", {}).get("captionStyle", {})}
+    # Caption geometry follows the frame: PlayRes must match the video or every
+    # size and margin lands scaled, and line length must shrink as fonts grow.
+    vp = plan.get("config", {}).get("viewport", {})
+    style["_vw"], style["_vh"] = vp.get("width", 1920), vp.get("height", 1080)
+    global MAX_CHARS, MAX_WORDS
+    MAX_CHARS = style.get("maxChars", MAX_CHARS)
+    MAX_WORDS = style.get("maxWords", MAX_WORDS)
 
     beats = plan["beats"]
     missing = [b["id"] for b in beats if not (ws.timings / f"{b['id']}.json").exists()]
