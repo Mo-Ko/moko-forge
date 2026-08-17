@@ -138,6 +138,8 @@ async function main() {
   const kinds = Object.keys(plan.cards || {}).filter((k) => k !== 'theme')
   console.log(`Rendering ${kinds.length} card(s):`)
 
+  const vw = plan.config?.viewport?.width ?? 1920
+  const vh = plan.config?.viewport?.height ?? 1080
   for (const kind of kinds) {
     const seconds = await durationFor(kind)
     const html = template
@@ -148,6 +150,7 @@ async function main() {
       .replace('__LINE__', theme.line).replace('__INK__', theme.ink)
       .replace('__INK_MUTED__', theme.inkMuted).replace('__INK_FAINT__', theme.inkFaint)
       .replace('__ACCENT__', theme.accent)
+      .replaceAll('__VW__', String(vw)).replaceAll('__VH__', String(vh))
       .replaceAll('__DISPLAY__', stack(fonts.display, SYSTEM.display))
       .replaceAll('__SANS__', stack(fonts.sans, SYSTEM.sans))
       .replaceAll('__MONO__', stack(fonts.mono, SYSTEM.mono))
@@ -156,7 +159,7 @@ async function main() {
     await writeFile(tmp, html)
 
     const page = await browser.newPage()
-    await page.setViewport({ width: 1920, height: 1080, deviceScaleFactor: 1 })
+    await page.setViewport({ width: vw, height: vh, deviceScaleFactor: 1 })
     await page.goto(`file://${tmp}`, { waitUntil: 'networkidle0' })
     await page.evaluate(() => document.fonts.ready)
 
@@ -201,7 +204,7 @@ async function main() {
       const { data } = await client.send('Page.captureScreenshot', {
         format: 'png', fromSurface: true, captureBeyondViewport: true,
         optimizeForSpeed: true,
-        clip: { x: 0, y: 0, width: 1920, height: 1080, scale: 1 },
+        clip: { x: 0, y: 0, width: vw, height: vh, scale: 1 },
       })
       await writeFile(join(seqDir, `f${String(f).padStart(5, '0')}.png`), Buffer.from(data, 'base64'))
     }

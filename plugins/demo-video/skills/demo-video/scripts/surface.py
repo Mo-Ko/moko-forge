@@ -43,7 +43,7 @@ DEFAULT_THEME = {
 PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>surface</title><style>
 * { margin:0; padding:0; box-sizing:border-box; }
-html,body { width:1920px; height:1080px; background:var(--bg); overflow:hidden; }
+html,body { width:__VW__px; height:__VH__px; background:var(--bg); overflow:hidden; }
 :root {
   --bg:__BG__; --panel:__PANEL__; --line:__LINE__; --text:__TEXT__;
   --dim:__DIM__; --accent:__ACCENT__; --ok:__OK__; --err:__ERR__; --warn:__WARN__;
@@ -276,7 +276,9 @@ def main() -> int:
             .replace("__DATA__", json.dumps(data))
             .replace("__TITLE__", html.escape(surface_cfg.get("title", plan.get("repo", {}).get("name", ""))))
             .replace("__MONO__", surface_cfg.get("font", "ui-monospace, Menlo, monospace"))
-            .replace("__FONTSIZE__", str(surface_cfg.get("fontSize", 25))))
+            .replace("__FONTSIZE__", str(surface_cfg.get("fontSize", 25)))
+            .replace("__VW__", str(cfg.get("viewport", {}).get("width", 1920)))
+            .replace("__VH__", str(cfg.get("viewport", {}).get("height", 1080))))
     for key, value in theme.items():
         page = page.replace(f"__{key.upper()}__", value)
 
