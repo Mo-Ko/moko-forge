@@ -161,3 +161,7 @@ def stamp_warn(label: str, detail: str = "") -> None:
 
 def stamp_fail(label: str, detail: str = "") -> None:
     print(f"  \033[31m✗\033[0m {label}{('  ' + detail) if detail else ''}")
+
+
+def stamp_skip(label: str, detail: str = "") -> None:
+    print(f"  \033[36m·\033[0m {label}{('  ' + detail) if detail else ''}")

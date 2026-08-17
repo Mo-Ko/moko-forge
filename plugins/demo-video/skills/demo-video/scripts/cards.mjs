@@ -22,6 +22,7 @@
 
 import { readFile, writeFile, unlink } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { HERE, ensureDir, parseArgs, requireArgs, launchBrowser } from './lib.mjs'
 
@@ -58,6 +59,22 @@ function fontFaces(faces = []) {
 
 function stack(family, fallback) {
   return family ? `'${family}', ${fallback}` : fallback
+}
+
+const sha256 = (buf) => createHash('sha256').update(buf).digest('hex')
+
+// A human-readable description of how two same-purpose PNGs differ, for the
+// determinism self-check's failure message. Byte offset is more actionable
+// than a hash mismatch alone when tracking down what a Chrome update changed.
+function byteDelta(expected, actual) {
+  if (expected.length !== actual.length) {
+    return `${expected.length} bytes stored vs ${actual.length} bytes recaptured ` +
+      `(${actual.length - expected.length >= 0 ? '+' : ''}${actual.length - expected.length})`
+  }
+  for (let i = 0; i < expected.length; i++) {
+    if (expected[i] !== actual[i]) return `same length, first differing byte at offset ${i}`
+  }
+  return 'byte-identical' // callers only reach here after a failed .equals() check
 }
 
 function escapeHtml(s) {
@@ -138,6 +155,11 @@ async function main() {
   const kinds = Object.keys(plan.cards || {}).filter((k) => k !== 'theme')
   console.log(`Rendering ${kinds.length} card(s):`)
 
+  // Sha256 of each card's first, middle and last frame, written to
+  // cards/hashes.json so verify.py (and a later render of the same plan) can
+  // prove the capture was reproducible without re-rendering.
+  const hashes = {}
+
   const vw = plan.config?.viewport?.width ?? 1920
   const vh = plan.config?.viewport?.height ?? 1080
   for (const kind of kinds) {
@@ -197,6 +219,11 @@ async function main() {
     await page.evaluate(() => { for (const a of window.__anims) a.currentTime = 999999 })
     await client.send('Page.captureScreenshot', { format: 'png', fromSurface: true })
 
+    const midFrame = Math.floor((frames - 1) / 2)
+    const lastFrame = frames - 1
+    const sample = {}
+    let firstFrameBuf = null
+
     for (let f = 0; f < frames; f++) {
       await page.evaluate((ms) => {
         for (const a of window.__anims) a.currentTime = ms
@@ -206,7 +233,32 @@ async function main() {
         optimizeForSpeed: true,
         clip: { x: 0, y: 0, width: vw, height: vh, scale: 1 },
       })
-      await writeFile(join(seqDir, `f${String(f).padStart(5, '0')}.png`), Buffer.from(data, 'base64'))
+      const buf = Buffer.from(data, 'base64')
+      const name = `f${String(f).padStart(5, '0')}.png`
+      await writeFile(join(seqDir, name), buf)
+      if (f === 0) { sample.first = { file: name, sha256: sha256(buf) }; firstFrameBuf = buf }
+      if (f === midFrame) sample.middle = { file: name, sha256: sha256(buf) }
+      if (f === lastFrame) sample.last = { file: name, sha256: sha256(buf) }
+    }
+    hashes[kind] = sample
+
+    // In-run determinism self-check: force a repaint away from frame 0, seek
+    // back and recapture once. A Chrome update that regresses the frame-0
+    // workaround (see the capture comment above) shows up here immediately
+    // instead of silently in a later, unrelated render — this is the loud
+    // failure that regression needs.
+    await page.evaluate(() => { for (const a of window.__anims) a.currentTime = 999999 })
+    await page.evaluate(() => { for (const a of window.__anims) a.currentTime = 0 })
+    const { data: recheckData } = await client.send('Page.captureScreenshot', {
+      format: 'png', fromSurface: true, captureBeyondViewport: true,
+      optimizeForSpeed: true,
+      clip: { x: 0, y: 0, width: vw, height: vh, scale: 1 },
+    })
+    const recheckBuf = Buffer.from(recheckData, 'base64')
+    if (!recheckBuf.equals(firstFrameBuf)) {
+      console.error(`error: ${kind} frame 0 is not deterministic within this run — ` +
+        `recapture differs from the stored f00000.png (${byteDelta(firstFrameBuf, recheckBuf)})`)
+      process.exit(1)
     }
 
     // A still of the settled card, for the storyboard and for any consumer that
@@ -224,6 +276,7 @@ async function main() {
   }
 
   await browser.close()
+  await writeFile(join(dest, 'hashes.json'), JSON.stringify(hashes, null, 2) + '\n')
 }
 
 await main()
