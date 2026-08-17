@@ -15,14 +15,82 @@
  */
 
 import { spawn } from 'node:child_process'
-import { readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { existsSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const HERE = dirname(fileURLToPath(import.meta.url))
+
+/* ------------------------------------------------------------------ config */
+
+// Built-in defaults for every config key a plan or the user config file can
+// set. Mirrors CONFIG_DEFAULTS in lib.py exactly — the two languages resolve
+// a covered key identically, or a config file changes what one stage renders
+// without the others agreeing. `crossfade` is null rather than a number:
+// unset means each transition picks its own length; a numeric default here
+// would silently pin every cut. `langCode` is null for the same reason
+// narrate.py derives it from the voice when unset. Identity is not a key
+// here — it is asked per run, not configured.
+const CONFIG_DEFAULTS = {
+  voice: 'bm_george',
+  langCode: null,
+  speed: 1.0,
+  captionStyle: {},
+  crossfade: null,
+  fps: 30,
+  deviceScaleFactor: 2,
+  targetLufs: -16.0,
+  deliverables: {},
+}
+
+/** ~/.config/demo-video/config.json, honouring XDG_CONFIG_HOME. */
+export function configPath() {
+  const base = process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
+  return join(base, 'demo-video', 'config.json')
+}
+
+export function loadUserConfig() {
+  const path = configPath()
+  if (!existsSync(path)) return {}
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'))
+  } catch (e) {
+    throw new Error(`config at ${path} is not valid JSON — ${e.message}`)
+  }
+}
+
+/**
+ * Merge precedence: plan.config > user config file > built-in default.
+ *
+ * Implemented once and used by every stage — see resolve_config in lib.py
+ * for the identical rule on the Python side. Dict-valued keys (captionStyle,
+ * deliverables) merge key-by-key; scalar keys take the highest-precedence
+ * layer that actually set one (explicit null is treated as unset).
+ */
+export function resolveConfig(plan) {
+  const userCfg = loadUserConfig()
+  const planCfg = (plan && plan.config) || {}
+  const resolved = {}
+  for (const [key, def] of Object.entries(CONFIG_DEFAULTS)) {
+    const fromUser = userCfg[key]
+    const fromPlan = planCfg[key]
+    if (def && typeof def === 'object' && !Array.isArray(def)) {
+      resolved[key] = {
+        ...def,
+        ...(fromUser && typeof fromUser === 'object' ? fromUser : {}),
+        ...(fromPlan && typeof fromPlan === 'object' ? fromPlan : {}),
+      }
+    } else {
+      const pick = [fromPlan, fromUser].find((v) => v !== undefined && v !== null)
+      resolved[key] = pick !== undefined ? pick : def
+    }
+  }
+  return resolved
+}
 
 /* ------------------------------------------------------------------ deps */
 
@@ -70,15 +138,29 @@ export function resolvePuppeteer(repoRoot) {
 }
 
 
+/**
+ * Where puppeteer's `browsers install` lays a downloaded Chrome, relative to
+ * its versioned cache directory. Layout is fixed per OS/arch, not something
+ * to probe for, so this is a lookup rather than a filesystem walk.
+ */
+export function cachedChromeSubpath() {
+  if (process.platform === 'darwin') {
+    const dir = process.arch === 'arm64' ? 'chrome-mac-arm64' : 'chrome-mac-x64'
+    return [dir, 'Google Chrome for Testing.app', 'Contents', 'MacOS', 'Google Chrome for Testing']
+  }
+  if (process.platform === 'win32') return ['chrome-win64', 'chrome.exe']
+  return ['chrome-linux64', 'chrome'] // linux and anything else unrecognised
+}
+
 /** Chrome builds puppeteer has already downloaded, newest first. */
-function cachedChromes() {
-  const base = join(process.env.HOME || '', '.cache', 'puppeteer', 'chrome')
+export function cachedChromes() {
+  const base = join(process.env.HOME || process.env.USERPROFILE || '', '.cache', 'puppeteer', 'chrome')
+  const subpath = cachedChromeSubpath()
   try {
     return readdirSync(base)
       .sort()
       .reverse()
-      .map((d) => join(base, d, 'chrome-mac-arm64', 'Google Chrome for Testing.app',
-        'Contents', 'MacOS', 'Google Chrome for Testing'))
+      .map((d) => join(base, d, ...subpath))
       .filter((p) => existsSync(p))
   } catch {
     return []

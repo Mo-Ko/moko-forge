@@ -33,12 +33,15 @@ Usage:
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib import (  # noqa: E402
-    Workspace, base_parser, beats_of, find_ffmpeg, load_plan, run,
+    Workspace, base_parser, beats_of, find_ffmpeg, load_plan, load_user_config,
+    resolve_config, run,
 )
 
 SAMPLE_RATE = 24_000
@@ -49,11 +52,90 @@ TARGET_LUFS = -16.0
 AUDITION_VOICES = ["bm_george", "bm_lewis", "am_michael", "am_onyx"]
 
 
-def synthesise(pipeline, text: str, voice: str):
+def audition_hint(path: Path) -> str:
+    """A play-it-yourself command for whatever the platform actually has.
+
+    afplay is macOS-only. Elsewhere, pick the first player found on PATH —
+    most desktop Linux has one of these — and if none is there, just name
+    the file rather than suggest a command that will not run.
+    """
+    if sys.platform == "darwin":
+        return f"afplay {path}"
+    for player in ("aplay", "paplay", "ffplay"):
+        if shutil.which(player):
+            return f"{player} {path}"
+    return str(path)
+
+
+def voices_dir() -> Path | None:
+    """Where hf_hub_download lays Kokoro voice packs, honouring HF_HOME.
+
+    kokoro will lazily download a missing voice on its own — that is exactly
+    the behaviour require_voice_installed() below refuses to rely on, so this
+    looks only at what is actually on disk.
+    """
+    cache = Path(os.environ.get("HF_HOME") or Path.home() / ".cache" / "huggingface")
+    snapshots = sorted((cache / "hub").glob("models--hexgrad--Kokoro-82M/snapshots/*/voices"))
+    return snapshots[-1] if snapshots else None
+
+
+def installed_voices() -> list[str]:
+    d = voices_dir()
+    return sorted(p.stem for p in d.glob("*.pt")) if d else []
+
+
+def print_voices() -> None:
+    voices = installed_voices()
+    if not voices:
+        print("No voices installed yet. If kokoro is not set up, run setup_check.py "
+              "first. Otherwise just render — an unconfigured run uses the built-in "
+              "default voice, and Kokoro fetches it on first use.")
+        return
+    groups: dict[str, list[str]] = {}
+    for v in voices:
+        groups.setdefault(v[:2], []).append(v)
+    print(f"{len(voices)} voice(s) installed:")
+    for prefix in sorted(groups):
+        print(f"  {prefix}  {', '.join(groups[prefix])}")
+
+
+def require_voice_installed(voice: str, chosen: bool) -> None:
+    """Refuse a CHOSEN voice kokoro would otherwise silently fetch from the hub.
+
+    Same failure class as the palette bug: a silent fallback to whatever is
+    reachable reads as correct until someone notices the wrong voice shipped.
+    A configured or per-beat voice that is not already on disk is a mistake to
+    surface now, not a download to perform mid-render.
+
+    But that only holds when someone actually chose the voice — via the
+    config file, plan.config.voice, a per-beat voice, or --voice. When
+    `chosen` is False, the voice in play is only the built-in default
+    (nothing overrode it), and on a fresh machine with an empty cache that
+    default is never installed either. Refusing it there is a first-run
+    deadlock: the remedy this error itself prints ("render once to let
+    Kokoro fetch it") is the exact action the refusal blocks. So let Kokoro's
+    own lazy fetch handle that one case, same as any other published plugin's
+    first run.
+    """
+    installed = installed_voices()
+    if voice in installed:
+        return
+    if not chosen:
+        print(f"  {voice}: not cached yet — this is the default voice, letting "
+              f"Kokoro fetch it now (first run only).")
+        return
+    sys.exit(
+        f"error: voice {voice!r} is not installed.\n"
+        f"       List installed voices:  narrate.py --plan <plan> --workspace <ws> --voices\n"
+        f"       Installed: {', '.join(installed) if installed else '(none)'}"
+    )
+
+
+def synthesise(pipeline, text: str, voice: str, speed: float = 1.0):
     import numpy as np
 
     chunks, tokens, offset = [], [], 0.0
-    for result in pipeline(text, voice=voice):
+    for result in pipeline(text, voice=voice, speed=speed):
         audio = np.asarray(result.audio, dtype=np.float32)
         chunks.append(audio)
         for tok in result.tokens or []:
@@ -82,21 +164,22 @@ def normalise(src: Path, dst: Path, ffmpeg: str) -> None:
     ], "loudness normalisation")
 
 
-def render_beat(pipeline, beat: dict, voice: str, ws: Workspace, ffmpeg: str) -> float:
+def render_beat(pipeline, beat: dict, voice: str, ws: Workspace, ffmpeg: str,
+                 speed: float = 1.0) -> float:
     import soundfile as sf
 
     bid = beat["id"]
     raw = ws.audio / f"{bid}.raw.wav"
     final = ws.audio / f"{bid}.wav"
 
-    audio, tokens = synthesise(pipeline, beat["narration"], voice)
+    audio, tokens = synthesise(pipeline, beat["narration"], voice, speed)
     sf.write(raw, audio, SAMPLE_RATE)
     normalise(raw, final, ffmpeg)
     raw.unlink(missing_ok=True)
 
     duration = len(audio) / SAMPLE_RATE
     (ws.timings / f"{bid}.json").write_text(json.dumps({
-        "id": bid, "voice": voice, "duration": round(duration, 3),
+        "id": bid, "voice": voice, "speed": speed, "duration": round(duration, 3),
         "narration": beat["narration"], "tokens": tokens,
     }, indent=2))
 
@@ -115,15 +198,33 @@ def render_beat(pipeline, beat: dict, voice: str, ws: Workspace, ffmpeg: str) ->
 def main() -> int:
     ap = base_parser(__doc__)
     ap.add_argument("--voice", help="override the plan's voice")
+    ap.add_argument("--speed", type=float,
+                     help="override the audition speed (normal rendering uses "
+                          "plan > config > 1.0, not this flag)")
     ap.add_argument("--audition", action="store_true",
                     help="render one line in each candidate voice and stop")
+    ap.add_argument("--voices", action="store_true",
+                    help="list every voice the installed Kokoro exposes, then stop")
     args = ap.parse_args()
+
+    if args.voices:
+        print_voices()
+        return 0
 
     ffmpeg = find_ffmpeg()
     plan = load_plan(args.plan)
     ws = Workspace(args.workspace)
-    cfg = plan.get("config", {})
-    voice = args.voice or cfg.get("voice", "bm_george")
+    cfg = resolve_config(plan)
+    voice = args.voice or cfg["voice"]
+    speed = cfg["speed"]
+
+    # Whether the *run-level* voice was actually chosen by someone (CLI flag,
+    # plan.config.voice, or the user config file) as opposed to falling
+    # through to the built-in default untouched. Feeds require_voice_installed
+    # below — see its docstring for why the distinction matters.
+    user_cfg = load_user_config()
+    plan_cfg = plan.get("config") or {}
+    run_voice_chosen = bool(args.voice or plan_cfg.get("voice") or user_cfg.get("voice"))
 
     try:
         from kokoro import KPipeline
@@ -142,24 +243,30 @@ def main() -> int:
 
     if args.audition:
         import soundfile as sf
+        audition_speed = args.speed if args.speed is not None else speed
         line = plan["beats"][min(1, len(plan["beats"]) - 1)]["narration"]
         dest = ws.dir("audio", "audition")
         print(f"Auditioning {len(AUDITION_VOICES)} voices on:\n  “{line}”\n")
         for candidate in AUDITION_VOICES:
             lang = "b" if candidate.startswith("b") else "a"
-            audio, _ = synthesise(pipeline_for(lang), line, candidate)
+            audio, _ = synthesise(pipeline_for(lang), line, candidate, audition_speed)
             path = dest / f"{candidate}.wav"
             sf.write(path, audio, SAMPLE_RATE)
             print(f"  {candidate:12} {len(audio)/SAMPLE_RATE:5.2f}s  {path}")
-        print(f"\nListen:  afplay {dest}/{AUDITION_VOICES[0]}.wav")
+        print(f"\nListen:  {audition_hint(dest / f'{AUDITION_VOICES[0]}.wav')}")
         return 0
-
-    lang = cfg.get("langCode") or ("b" if voice.startswith("b") else "a")
-    pipeline = pipeline_for(lang)
 
     beats = beats_of(plan, args.beat, include_optional=True)
     print(f"Narrating {len(beats)} beat(s) with {voice}:")
-    total = sum(render_beat(pipeline, b, voice, ws, ffmpeg) for b in beats)
+    total = 0.0
+    for b in beats:
+        # A beat's own voice always wins — set on the beat, not on the run,
+        # because it names one line's speaker, not the whole video's.
+        beat_voice = b.get("voice") or voice
+        beat_voice_chosen = bool(b.get("voice")) or run_voice_chosen
+        require_voice_installed(beat_voice, beat_voice_chosen)
+        beat_lang = cfg["langCode"] or ("b" if beat_voice.startswith("b") else "a")
+        total += render_beat(pipeline_for(beat_lang), b, beat_voice, ws, ffmpeg, speed)
     print(f"\nTotal narration: {total:.1f}s")
     return 0
 

@@ -25,12 +25,18 @@ The checks, and why each is here:
   language        em dashes and the vocabulary that reads as machine-drafted, in
                   every caption the viewer will see. Cheap to check, and the
                   kind of thing nobody notices until someone does.
+  card determinism  when cards.mjs recorded cards/hashes.json, re-hashes those
+                  frame files on disk and compares. Catches a Chrome update
+                  that silently regresses the frame-0 capture workaround
+                  between the card render and the final build. Skipped, not
+                  failed, on an older workspace that predates hashes.json.
 
 Usage: verify.py --plan demo.json --workspace <dir> [--target-lufs -16] [--strict]
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
@@ -40,7 +46,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib import (  # noqa: E402
     Workspace, base_parser, duration_of, ffprobe_for, find_ffmpeg, load_plan,
-    stamp_fail, stamp_ok, stamp_warn,
+    resolve_config, stamp_fail, stamp_ok, stamp_skip, stamp_warn,
 )
 
 # Words and punctuation that read as machine-drafted to a technical audience.
@@ -141,9 +147,44 @@ def faststart(video: Path, ffprobe: str) -> bool:
     return False
 
 
+def check_card_determinism(ws: Workspace, report: Report) -> None:
+    """Re-hash the frame files cards.mjs sampled and compare to what it recorded.
+
+    hashes.json is written by cards.mjs alongside the frame sequences; its
+    absence just means the workspace predates that change, not that anything
+    is wrong, so it is reported as skipped rather than failed.
+    """
+    hashes_path = ws.cards / "hashes.json"
+    if not hashes_path.exists():
+        stamp_skip("card determinism", "no cards/hashes.json — older workspace, skipping")
+        return
+
+    try:
+        hashes = json.loads(hashes_path.read_text())
+    except json.JSONDecodeError as exc:
+        report.check(False, "card determinism", f"hashes.json is not valid JSON — {exc}")
+        return
+
+    mismatches = []
+    for kind, samples in hashes.items():
+        for position, entry in samples.items():
+            frame = ws.cards / kind / entry["file"]
+            if not frame.exists():
+                mismatches.append(f"{kind} {position} ({entry['file']}) missing on disk")
+                continue
+            actual = hashlib.sha256(frame.read_bytes()).hexdigest()
+            if actual != entry["sha256"]:
+                mismatches.append(f"{kind} {position} ({entry['file']}) hash mismatch")
+
+    report.check(not mismatches, "card determinism",
+                 "; ".join(mismatches) if mismatches
+                 else f"{len(hashes)} card(s), frames match recorded hashes")
+
+
 def main() -> int:
     ap = base_parser(__doc__)
-    ap.add_argument("--target-lufs", type=float, default=-16.0)
+    ap.add_argument("--target-lufs", type=float, default=None,
+                     help="override the configured target (plan > config > -16.0)")
     ap.add_argument("--tolerance", type=float, default=1.0)
     ap.add_argument("--strict", action="store_true",
                     help="treat dead air and language tells as failures too")
@@ -158,8 +199,9 @@ def main() -> int:
     if not video.exists():
         return int(print(f"error: no video at {video}. Run build.py first.") or 2)
 
-    cfg = plan.get("config", {})
-    want_fps = cfg.get("fps", 30)
+    cfg = resolve_config(plan)
+    want_fps = cfg["fps"]
+    target_lufs = args.target_lufs if args.target_lufs is not None else cfg["targetLufs"]
     report = Report()
 
     print(f"Verifying {video}\n")
@@ -173,7 +215,7 @@ def main() -> int:
     dur = duration_of(video, ffmpeg)
     size_mb = video.stat().st_size / 1_048_576
 
-    vp = cfg.get("viewport", {})
+    vp = plan.get("config", {}).get("viewport", {})  # not a covered config key
     want_w, want_h = vp.get("width", 1920), vp.get("height", 1080)
     report.check(v.get("codec_name") == "h264" and v.get("width") == want_w and v.get("height") == want_h,
                  "container", f"{v.get('codec_name')} {v.get('width')}x{v.get('height')}")
@@ -186,13 +228,14 @@ def main() -> int:
     report.check(bool(subs), "soft subtitles",
                  subs[0].get("codec_name") if subs else "none — accessibility and search suffer",
                  fatal=False)
+    check_card_determinism(ws, report)
 
     lufs = integrated_lufs(video, ffmpeg)
     if lufs is None:
         report.check(False, "loudness", "could not measure", fatal=False)
     else:
-        report.check(abs(lufs - args.target_lufs) <= args.tolerance,
-                     "loudness", f"{lufs:.1f} LUFS (target {args.target_lufs:g} ±{args.tolerance:g})")
+        report.check(abs(lufs - target_lufs) <= args.tolerance,
+                     "loudness", f"{lufs:.1f} LUFS (target {target_lufs:g} ±{args.tolerance:g})")
 
     spans = freeze_spans(video, ffmpeg)
     if spans:

@@ -22,8 +22,9 @@
 
 import { readFile, writeFile, unlink } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
-import { HERE, ensureDir, parseArgs, requireArgs, launchBrowser } from './lib.mjs'
+import { HERE, ensureDir, parseArgs, requireArgs, launchBrowser, resolveConfig } from './lib.mjs'
 
 const args = parseArgs(process.argv.slice(2))
 const [planPath, wsPath] = requireArgs(args, ['plan', 'workspace'])
@@ -58,6 +59,62 @@ function fontFaces(faces = []) {
 
 function stack(family, fallback) {
   return family ? `'${family}', ${fallback}` : fallback
+}
+
+const sha256 = (buf) => createHash('sha256').update(buf).digest('hex')
+
+// Visual style packs for the card renderer. `editorial` is the original
+// look and stays the default rendering path — its CSS in card.html is
+// unconditional, and none of the other packs' rules are scoped to match it,
+// so selecting it byte-for-byte reproduces a pre-pack render.
+const PACKS = ['editorial', 'phosphor', 'blueprint', 'swiss']
+
+// Deterministic from the repo, same idiom build.py's seeded_transitions()
+// uses for transition choice (hash a seed+salt string, no cross-script
+// import): re-rendering the same project always lands on the same pack,
+// and unrelated projects still land on different ones.
+function seededPack(plan) {
+  const seed = plan.config?.seed || plan.repo?.name || 'demo'
+  const digest = createHash('sha256').update(`${seed}:cards.pack`).digest()
+  return PACKS[digest[0] % PACKS.length]
+}
+
+// A human-readable description of how two same-purpose PNGs differ, for the
+// determinism self-check's failure message. Byte offset is more actionable
+// than a hash mismatch alone when tracking down what a Chrome update changed.
+function byteDelta(expected, actual) {
+  if (expected.length !== actual.length) {
+    return `${expected.length} bytes stored vs ${actual.length} bytes recaptured ` +
+      `(${actual.length - expected.length >= 0 ? '+' : ''}${actual.length - expected.length})`
+  }
+  for (let i = 0; i < expected.length; i++) {
+    if (expected[i] !== actual[i]) return `same length, first differing byte at offset ${i}`
+  }
+  return 'byte-identical' // callers only reach here after a failed .equals() check
+}
+
+// Path geometry for the blueprint pack's self-drawing frame, in real pixel
+// coordinates rather than a stretched 0-100 viewBox. A square viewBox
+// non-uniformly scaled to fit the card's actual (often far from square)
+// aspect ratio, combined with an animated stroke-dashoffset, was the cause of
+// a real frame-0 capture mismatch at some viewport sizes — see the CSS
+// comment beside .blueprint-lines in card.html. Computing coordinates for
+// the exact vw/vh here means the SVG's viewBox never needs to stretch.
+function blueprintPaths(vw, vh) {
+  const m = 64 // inset from the card edge
+  const c = 18 // corner bracket arm length
+  const accentW = Math.round(vw * 0.22)
+  const accentY = vh - m - 26
+  const frame = `M ${m} ${m} L ${vw - m} ${m} L ${vw - m} ${vh - m} L ${m} ${vh - m} Z`
+  const cornerTL = `M ${m} ${m + c} L ${m} ${m} L ${m + c} ${m}`
+  const cornerBR = `M ${vw - m} ${vh - m - c} L ${vw - m} ${vh - m} L ${vw - m - c} ${vh - m}`
+  const accent = `M ${m + 40} ${accentY} L ${m + 40 + accentW} ${accentY}`
+  return [
+    `<path pathLength="1" class="bp-frame" d="${frame}" />`,
+    `<path pathLength="1" class="bp-corner-tl" d="${cornerTL}" />`,
+    `<path pathLength="1" class="bp-corner-br" d="${cornerBR}" />`,
+    `<path pathLength="1" class="bp-accent" d="${accent}" />`,
+  ].join('')
 }
 
 function escapeHtml(s) {
@@ -100,11 +157,26 @@ function bodyFor(kind, plan) {
 
 async function main() {
   const plan = JSON.parse(await readFile(planPath, 'utf8'))
+  const cfg = resolveConfig(plan)
   const dest = await ensureDir(join(wsPath, 'cards'))
   const template = await readFile(join(HERE, '..', 'assets', 'cards', 'card.html'), 'utf8')
 
   const theme = { ...DEFAULT_THEME, ...(plan.cards?.theme || {}) }
-  const fps = plan.config?.fps ?? 30
+
+  // Plan wins if set. Otherwise compute it and write it back, same precedent
+  // as theme.mjs's --write: the choice becomes a visible, ordinary plan
+  // value instead of a hidden side effect of re-running this script, and a
+  // later run of the same plan repeats it without recomputing anything.
+  const pack = plan.cards?.pack || seededPack(plan)
+  if (!plan.cards?.pack) {
+    plan.cards = { ...(plan.cards || {}), pack }
+    await writeFile(planPath, JSON.stringify(plan, null, 2) + '\n')
+    console.log(`  pack       ${pack}  (chosen from the repo name; written to ${planPath})`)
+  } else {
+    console.log(`  pack       ${pack}`)
+  }
+
+  const fps = cfg.fps
   // How long the card's motion lasts. build.py holds the final frame for the
   // rest of the beat, so this only needs to cover the animation itself.
   const motionSeconds = plan.cards?.motionSeconds ?? 2.2
@@ -135,8 +207,13 @@ async function main() {
       '--allow-file-access-from-files'],
   })
 
-  const kinds = Object.keys(plan.cards || {}).filter((k) => k !== 'theme')
+  const kinds = Object.keys(plan.cards || {}).filter((k) => k !== 'theme' && k !== 'pack')
   console.log(`Rendering ${kinds.length} card(s):`)
+
+  // Sha256 of each card's first, middle and last frame, written to
+  // cards/hashes.json so verify.py (and a later render of the same plan) can
+  // prove the capture was reproducible without re-rendering.
+  const hashes = {}
 
   const vw = plan.config?.viewport?.width ?? 1920
   const vh = plan.config?.viewport?.height ?? 1080
@@ -154,6 +231,8 @@ async function main() {
       .replaceAll('__DISPLAY__', stack(fonts.display, SYSTEM.display))
       .replaceAll('__SANS__', stack(fonts.sans, SYSTEM.sans))
       .replaceAll('__MONO__', stack(fonts.mono, SYSTEM.mono))
+      .replaceAll('__PACK__', pack)
+      .replace('__BLUEPRINT_PATHS__', blueprintPaths(vw, vh))
 
     const tmp = join(dest, `.${kind}.html`)
     await writeFile(tmp, html)
@@ -197,6 +276,11 @@ async function main() {
     await page.evaluate(() => { for (const a of window.__anims) a.currentTime = 999999 })
     await client.send('Page.captureScreenshot', { format: 'png', fromSurface: true })
 
+    const midFrame = Math.floor((frames - 1) / 2)
+    const lastFrame = frames - 1
+    const sample = {}
+    let firstFrameBuf = null
+
     for (let f = 0; f < frames; f++) {
       await page.evaluate((ms) => {
         for (const a of window.__anims) a.currentTime = ms
@@ -206,7 +290,32 @@ async function main() {
         optimizeForSpeed: true,
         clip: { x: 0, y: 0, width: vw, height: vh, scale: 1 },
       })
-      await writeFile(join(seqDir, `f${String(f).padStart(5, '0')}.png`), Buffer.from(data, 'base64'))
+      const buf = Buffer.from(data, 'base64')
+      const name = `f${String(f).padStart(5, '0')}.png`
+      await writeFile(join(seqDir, name), buf)
+      if (f === 0) { sample.first = { file: name, sha256: sha256(buf) }; firstFrameBuf = buf }
+      if (f === midFrame) sample.middle = { file: name, sha256: sha256(buf) }
+      if (f === lastFrame) sample.last = { file: name, sha256: sha256(buf) }
+    }
+    hashes[kind] = sample
+
+    // In-run determinism self-check: force a repaint away from frame 0, seek
+    // back and recapture once. A Chrome update that regresses the frame-0
+    // workaround (see the capture comment above) shows up here immediately
+    // instead of silently in a later, unrelated render — this is the loud
+    // failure that regression needs.
+    await page.evaluate(() => { for (const a of window.__anims) a.currentTime = 999999 })
+    await page.evaluate(() => { for (const a of window.__anims) a.currentTime = 0 })
+    const { data: recheckData } = await client.send('Page.captureScreenshot', {
+      format: 'png', fromSurface: true, captureBeyondViewport: true,
+      optimizeForSpeed: true,
+      clip: { x: 0, y: 0, width: vw, height: vh, scale: 1 },
+    })
+    const recheckBuf = Buffer.from(recheckData, 'base64')
+    if (!recheckBuf.equals(firstFrameBuf)) {
+      console.error(`error: ${kind} frame 0 is not deterministic within this run — ` +
+        `recapture differs from the stored f00000.png (${byteDelta(firstFrameBuf, recheckBuf)})`)
+      process.exit(1)
     }
 
     // A still of the settled card, for the storyboard and for any consumer that
@@ -224,6 +333,7 @@ async function main() {
   }
 
   await browser.close()
+  await writeFile(join(dest, 'hashes.json'), JSON.stringify(hashes, null, 2) + '\n')
 }
 
 await main()

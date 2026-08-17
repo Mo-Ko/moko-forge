@@ -48,30 +48,32 @@ is genuinely workable.
 
 ## Platform support
 
-**Today: macOS on Apple Silicon.** The plugin will *install* anywhere Claude Code
-runs, because installing is just fetching files. It will then stop at
-`setup_check.py` with a clear message rather than failing halfway through a
-render.
+**macOS is the tested platform.** Linux support has been implemented —
+`setup_check.py` now detects `apt`/`dnf` and installs the same tools through
+whichever is present, ffmpeg is verified by capability rather than assumed to
+need a Homebrew-style `-full` build, and the cached-Chrome path is resolved
+per `process.platform`/`process.arch` — but **it has not been run against a
+real Linux machine**, only exercised through simulated platform detection.
+Windows is not supported: `setup_check.py` says so plainly and lists what a
+port would need, and never attempts an install.
 
-The core is portable; the toolchain detection is not. Four things are
-macOS-specific, and they are all small:
-
-| What | Where | Linux / Windows situation |
+| What | Where | Status |
 |---|---|---|
-| Homebrew ffmpeg path | `scripts/lib.py`, `scripts/lib.mjs` | Already falls back to `ffmpeg` on `PATH` **if that build has libass**. A distro ffmpeg usually does, so Linux may need no change here at all. |
-| Platform gate and `brew` | `scripts/setup_check.py` | Needs an `apt`/`dnf`/`winget` branch. The packages themselves (`ffmpeg`, `espeak-ng`, `woff2`) exist on Linux; on Windows `espeak-ng` and `woff2` are more awkward. |
-| Cached Chrome path | `scripts/lib.mjs` | Hardcodes `chrome-mac-arm64/Google Chrome for Testing.app`. Linux is `chrome-linux64/chrome`, Windows `chrome-win64/chrome.exe`. A one-function change. |
-| `afplay` in an audition hint | `scripts/narrate.py` | Cosmetic. One printed line. |
+| Homebrew ffmpeg path | `scripts/lib.py`, `scripts/lib.mjs` | Unchanged. Already falls back to `ffmpeg` on `PATH` **if that build has libass**, which a stock distro build usually has. |
+| Platform gate and package manager | `scripts/setup_check.py` | Fixed. Detects `apt` or `dnf` and installs `ffmpeg`, `espeak-ng`, `woff2` through it; verifies ffmpeg by capability instead of a keg path. Windows reports unsupported and installs nothing. Implemented but untested on real Linux hardware. |
+| Cached Chrome path | `scripts/lib.mjs` | Fixed. `cachedChromes()` now resolves per `process.platform`/`process.arch`: `chrome-mac-arm64`, `chrome-mac-x64`, `chrome-linux64/chrome`, or `chrome-win64/chrome.exe`. |
+| `afplay` in the audition hint | `scripts/narrate.py` | Fixed. Picks `aplay`, `paplay`, or `ffplay` — whichever is on `PATH` — and falls back to just naming the file if none is found. |
 
-Everything else already runs cross-platform: Kokoro and torch, puppeteer and
-Chrome, ffmpeg, and every browser-side script.
+Everything else already ran cross-platform before this pass: Kokoro and torch,
+puppeteer and Chrome, ffmpeg, and every browser-side script.
 
-**Realistic effort:** Linux is a modest job, mostly `setup_check.py` and the
-Chrome path. Windows is harder, mainly because `espeak-ng` (Kokoro's phonemiser)
-and `woff2_decompress` are not one-command installs there.
+Windows remains the real gap. `espeak-ng` and `woff2_decompress` are not
+one-command installs there, and the venv layout (`Scripts\python.exe`, not
+`bin/python`) is a different shape from what `setup_check.py` and `install()`
+assume throughout. None of that was attempted here.
 
-Contributions welcome. If you run this on Linux, the honest first step is to try
-it and see how far it gets before `setup_check.py` objects.
+Contributions welcome — a real run on Linux especially, since this pass could
+only simulate the platform, not test on it.
 
 ## What it installs, and what it will not
 
