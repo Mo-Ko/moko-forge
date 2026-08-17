@@ -33,6 +33,7 @@ Usage:
 from __future__ import annotations
 
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -47,6 +48,21 @@ TARGET_LUFS = -16.0
 # Neutral mid-register voices suited to a documentary read. Bright "explainer"
 # voices (af_heart and friends) undercut a technical demo.
 AUDITION_VOICES = ["bm_george", "bm_lewis", "am_michael", "am_onyx"]
+
+
+def audition_hint(path: Path) -> str:
+    """A play-it-yourself command for whatever the platform actually has.
+
+    afplay is macOS-only. Elsewhere, pick the first player found on PATH —
+    most desktop Linux has one of these — and if none is there, just name
+    the file rather than suggest a command that will not run.
+    """
+    if sys.platform == "darwin":
+        return f"afplay {path}"
+    for player in ("aplay", "paplay", "ffplay"):
+        if shutil.which(player):
+            return f"{player} {path}"
+    return str(path)
 
 
 def synthesise(pipeline, text: str, voice: str):
@@ -151,7 +167,7 @@ def main() -> int:
             path = dest / f"{candidate}.wav"
             sf.write(path, audio, SAMPLE_RATE)
             print(f"  {candidate:12} {len(audio)/SAMPLE_RATE:5.2f}s  {path}")
-        print(f"\nListen:  afplay {dest}/{AUDITION_VOICES[0]}.wav")
+        print(f"\nListen:  {audition_hint(dest / f'{AUDITION_VOICES[0]}.wav')}")
         return 0
 
     lang = cfg.get("langCode") or ("b" if voice.startswith("b") else "a")
