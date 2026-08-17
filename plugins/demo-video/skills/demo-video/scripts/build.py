@@ -250,10 +250,14 @@ def concat(clips: list[tuple[str, Path, float]], out: Path, ffmpeg: str,
         if i < len(clips) - 1:
             offset += clips[i][2] - durations[i]
 
+    # Normalise the mix to the loudness verify.py gates on. Voices land at
+    # different natural levels (bm_george sits near -16 LUFS, am_michael near
+    # -17.3), and the gate must not depend on which voice the plan picked.
+    parts.append(f"[{aprev}]loudnorm=I=-16:TP=-1.5:LRA=11[aout]")
     run([
         ffmpeg, "-y", "-loglevel", "error", *inputs,
         "-filter_complex", ";".join(parts),
-        "-map", f"[{vprev}]", "-map", f"[{aprev}]",
+        "-map", f"[{vprev}]", "-map", "[aout]", "-ar", "48000",
         # libx264 over hardware encoding for the master: VideoToolbox is faster
         # but weaker per bit, and text edges are exactly where that shows.
         "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-tune", "stillimage",
