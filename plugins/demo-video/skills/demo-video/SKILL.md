@@ -137,6 +137,12 @@ Writing the narration is the part that most affects how the result feels:
   these, but writing them in and cleaning up later wastes a narration pass.
 - **Spell identifiers the way they should appear in captions.** Timings map onto
   your exact text, so `POST /posts` stays `POST /posts` in the captions.
+- **All-caps words the voice does not know get spelled letter by letter.**
+  README comes out as r-e-a-d-m-e. Genuine initialisms are fine (DM, API), and
+  so are ordinary words in caps (FORGE), but for anything else set the sound
+  inline with a phoneme link: `[README](/ɹˈɛdmi/)`, `[JSON](/ʤˈAsən/)`. The
+  override changes only the audio — the token text, and therefore the caption,
+  keeps the original spelling.
 
 Budget roughly **2 words per second** of narration. Then set each beat's actions
 so the visuals last about as long as its line — a beat whose visuals finish early
