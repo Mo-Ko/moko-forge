@@ -30,7 +30,7 @@ import { rm, writeFile, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   Screencast, centerOf, encodeFrames, ensureDir, findFfmpeg, findOne, glideTo,
-  installCursor, parseArgs, requireArgs, launchBrowser, sleep,
+  installCursor, parseArgs, requireArgs, launchBrowser, resolveConfig, sleep,
 } from './lib.mjs'
 
 const args = parseArgs(process.argv.slice(2))
@@ -216,7 +216,7 @@ async function perform(page, step, ctx) {
 
 const SETUP_ACTIONS = new Set(['goto', 'http', 'localStorage'])
 
-async function recordBeat(browser, beat, plan, ws, keepFrames, ffmpeg) {
+async function recordBeat(browser, beat, plan, ws, keepFrames, ffmpeg, rcfg) {
   const cfg = plan.config
   const framesDir = join(ws, 'frames', beat.id)
   await rm(framesDir, { recursive: true, force: true })
@@ -226,7 +226,7 @@ async function recordBeat(browser, beat, plan, ws, keepFrames, ffmpeg) {
   await page.setViewport({
     width: cfg.viewport.width,
     height: cfg.viewport.height,
-    deviceScaleFactor: cfg.deviceScaleFactor ?? 2,
+    deviceScaleFactor: rcfg.deviceScaleFactor,
   })
   await page.evaluateOnNewDocument(installCursor, cfg.accent || '#1B3A5C')
   if (cfg.localStorage) {
@@ -248,8 +248,8 @@ async function recordBeat(browser, beat, plan, ws, keepFrames, ffmpeg) {
   for (const step of beat.actions.slice(0, cut)) await perform(page, step, ctx)
 
   const cast = new Screencast(page,
-    cfg.viewport.width * (cfg.deviceScaleFactor ?? 2),
-    cfg.viewport.height * (cfg.deviceScaleFactor ?? 2))
+    cfg.viewport.width * rcfg.deviceScaleFactor,
+    cfg.viewport.height * rcfg.deviceScaleFactor)
   await cast.start()
   for (const step of beat.actions.slice(cut)) await perform(page, step, ctx)
   const frames = await cast.stop()
@@ -287,7 +287,7 @@ async function recordBeat(browser, beat, plan, ws, keepFrames, ffmpeg) {
 
   const outPath = join(ws, 'clips', `${beat.id}.mp4`)
   const { kept, duration } = await encodeFrames({
-    frames, framesDir, outPath, fps: cfg.fps ?? 30,
+    frames, framesDir, outPath, fps: rcfg.fps,
     spans: ctx.spans, endTs: cast.endTs, ffmpeg,
   })
   if (!keepFrames) await rm(framesDir, { recursive: true, force: true })
@@ -300,6 +300,13 @@ async function recordBeat(browser, beat, plan, ws, keepFrames, ffmpeg) {
 async function main() {
   const plan = JSON.parse(await readFile(planPath, 'utf8'))
   const cfg = plan.config
+  // fps and deviceScaleFactor are covered config keys (encode.*): resolved
+  // once here (plan > user config > default) and threaded into recordBeat,
+  // same precedence as every other consumer of resolveConfig. Everything
+  // else on cfg (viewport, accent, appUrl, localStorage...) is capture-shape
+  // tied to this plan, not a machine-wide preference, so it stays read
+  // straight off plan.config.
+  const rcfg = resolveConfig(plan)
   const ffmpeg = findFfmpeg()
 
   // Skip undefined appUrl: terminal and code strategies have no app to be up.
@@ -332,7 +339,7 @@ async function main() {
     for (const beat of beats) {
       process.stdout.write(`  ${beat.id.padEnd(16)} `)
       try {
-        const r = await recordBeat(browser, beat, plan, wsPath, !!args['keep-frames'], ffmpeg)
+        const r = await recordBeat(browser, beat, plan, wsPath, !!args['keep-frames'], ffmpeg, rcfg)
         console.log(`${String(r.kept).padStart(4)} frames  ${r.duration.toFixed(2)}s  ` +
           (r.roi ? `roi ${Math.round(r.roi.width)}x${Math.round(r.roi.height)}` : 'full frame') +
           (r.spans.length ? `  ${r.spans.length} wait(s) compressed` : '') +
