@@ -302,7 +302,8 @@ async function main() {
   const cfg = plan.config
   const ffmpeg = findFfmpeg()
 
-  for (const url of [cfg.appUrl, ...(cfg.healthChecks || [])]) {
+  // Skip undefined appUrl: terminal and code strategies have no app to be up.
+  for (const url of [cfg.appUrl, ...(cfg.healthChecks || [])].filter(Boolean)) {
     const ok = await fetch(url).then((r) => r.ok || r.status < 500).catch(() => false)
     if (!ok) {
       console.error(`error: ${url} is not responding.\n` +
