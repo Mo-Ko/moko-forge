@@ -187,9 +187,14 @@ function append(el, text, cls) {
   tail.className = 'prompt';
   tail.textContent = promptCh + ' ';
   panes[0].appendChild(tail);
+  // JS-driven blink: a compositor-only CSS opacity animation never reaches the
+  // screencast in headless capture, so mutate the DOM instead — that is what
+  // typing does, and typing reliably produces frames.
   const idle = document.createElement('span');
-  idle.className = 'caret';
+  idle.textContent = '\u258d';
+  idle.style.color = 'var(--accent)';
   panes[0].appendChild(idle);
+  setInterval(() => { idle.textContent = idle.textContent ? '' : '\u258d'; }, 500);
   for (const t of trailing) await sleep(t.pause);
   await sleep(300);
   document.body.dataset.state = 'done';
