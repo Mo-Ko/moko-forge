@@ -34,12 +34,20 @@
       }
 
       .card {
+        position: relative;
         width: __VW__px; height: __VH__px;
         display: flex; flex-direction: column; justify-content: center;
         padding: 0 200px;
         font-family: __SANS__;
         color: var(--ink);
       }
+
+      /* Decoration layer shared by every pack: each piece is off by default
+         and switched on only under its own pack's body class, so the
+         editorial pack (no pack rules match .pack-editorial) paints none of
+         it and stays byte-identical to the pre-pack renderer. */
+      .pack-deco { position: absolute; inset: 0; pointer-events: none; }
+      .pack-deco > * { display: none; }
 
       .wordmark { display: flex; align-items: center; gap: 14px; margin-bottom: 56px; }
       .wordmark .name {
@@ -149,9 +157,145 @@
 
       .credit { animation: riseIn .66s cubic-bezier(.22,1,.36,1) 1.16s both; }
 
+      /* ------------------------------------------------------- style packs --
+         Every rule below is scoped under a `.pack-NAME` class on <body>, so
+         `.pack-editorial` (the default when cards.pack is unset or explicit)
+         matches none of them and the card renders exactly as it did before
+         packs existed. No rule in this section uses filter/backdrop-filter:
+         blur is GPU-path dependent and breaks byte-identical capture.
+         Every animation here is plain CSS (keyframes/transition), which is
+         what keeps it visible to document.getAnimations() for cards.mjs's
+         pause-and-seek capture. */
+
+      /* phosphor: near-black CRT terminal. Monospace, a discrete steps()
+         reveal on the headline, a blinking block cursor, static scanlines. */
+      body.pack-phosphor {
+        --ground: #050805; --surface: #0A100A; --line: #1C2E1E;
+        --ink: #B6FFC2; --ink-muted: #7FCB8F; --ink-faint: #5A9270;
+      }
+      .pack-phosphor .wordmark .name,
+      .pack-phosphor h1,
+      .pack-phosphor .sub,
+      .pack-phosphor .credit .who { font-family: __MONO__; }
+
+      .pack-phosphor h1 { animation-name: phosphorReveal; animation-timing-function: steps(20); }
+      @keyframes phosphorReveal {
+        from { clip-path: inset(0 100% 0 0); }
+        to   { clip-path: inset(0 0 0 0); }
+      }
+      /* A block cursor after the headline, blinking in a hard on/off step
+         rather than a smooth fade — steps(2, jump-none) never lands on a
+         mid-transition value, so every paused seek sees fully on or off. */
+      .pack-phosphor h1::after {
+        content: '\2588'; display: inline-block; margin-left: .06em;
+        color: var(--ink); animation: phosphorBlink 1.1s steps(2, jump-none) infinite;
+      }
+      @keyframes phosphorBlink { 50% { opacity: 0; } }
+
+      /* A 1x4px tile (one faint line, three transparent rows) tiled by the
+         browser and sampled with no smoothing. A live repeating-linear-gradient
+         was tried here first and rejected: at some viewport sizes Chromium's
+         tile rasterizer painted its hard-edged stops a few pixels differently
+         between the capture loop's first pass and the determinism self-check's
+         recapture of the same currentTime, tripping cards.mjs's frame-0 check.
+         A pre-baked bitmap sampled with image-rendering: pixelated has no
+         gradient math left to redo inconsistently — it is one fixed pixel grid
+         copied verbatim every time. */
+      .pack-phosphor .pack-deco .scanlines {
+        display: block;
+        background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAECAYAAABP2FU6AAAAEElEQVR42mP4//8/LwMqAAA2rgMLBv0FwgAAAABJRU5ErkJggg==");
+        background-repeat: repeat; background-size: 1px 4px;
+        image-rendering: pixelated;
+      }
+
+      /* blueprint: hairline grid, self-drawing SVG frame via
+         stroke-dashoffset with linear easing (drafting-table motion — a
+         steady traverse, not an eased one). */
+      body.pack-blueprint {
+        --ground: #0A1930; --surface: #0F2140; --line: #2C4F7C;
+        --ink: #EAF3FF; --ink-muted: #9FC3E8; --ink-faint: #5D84AC;
+      }
+      /* Same pre-baked-bitmap fix as the phosphor scanlines above, sized to a
+         64x64 tile with the line drawn on its top and left edge only, so
+         tiling it produces a continuous grid. */
+      .pack-blueprint .pack-deco .bp-grid {
+        display: block;
+        background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAaklEQVR42u3QAQ0AQAgDMQTh5Q3hHZKXAb1kE9DIV3158e9yAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABgQQMzGPkLyo2+1gAAAABJRU5ErkJggg==");
+        background-repeat: repeat; background-size: 64px 64px;
+        image-rendering: pixelated; opacity: .6;
+      }
+      /* The paths' `d` coordinates come from cards.mjs (real pixel numbers
+         for the actual vw/vh) rather than a stretched square viewBox: a
+         non-uniform preserveAspectRatio="none" scale plus an animated
+         stroke-dashoffset was the other half of the frame-0 nondeterminism
+         found above — at some aspect ratios Chromium recomputed the scaled
+         stroke geometry slightly differently between the two captures at
+         the same currentTime. A 1:1 viewBox (the SVG's viewBox is the
+         card's real pixel size) needs no scaling at draw time, so there is
+         nothing left to recompute inconsistently. */
+      .pack-blueprint .pack-deco .blueprint-lines { display: block; position: absolute; inset: 0; }
+      .blueprint-lines path {
+        fill: none; stroke: var(--ink); stroke-width: 2;
+        stroke-dasharray: 1; stroke-dashoffset: 1;
+      }
+      .pack-blueprint .blueprint-lines .bp-frame      { animation: drawPath 1.1s linear .10s both; }
+      .pack-blueprint .blueprint-lines .bp-corner-tl  { animation: drawPath .5s  linear .05s both; }
+      .pack-blueprint .blueprint-lines .bp-corner-br  { animation: drawPath .5s  linear .05s both; }
+      .pack-blueprint .blueprint-lines .bp-accent     { animation: drawPath .6s  linear .45s both; stroke: var(--accent); }
+      @keyframes drawPath { to { stroke-dashoffset: 0; } }
+
+      /* swiss: flat saturated blocks, enormous type uncovered by clip-path
+         masks, motion that resolves in 350-450ms rather than editorial's
+         slower entrance. */
+      .pack-swiss .wordmark .dot { border-radius: 0; width: 34px; height: 34px; }
+      .pack-swiss .wordmark { animation-duration: .38s; animation-delay: .04s; }
+      .pack-swiss .sub      { animation-duration: .40s; animation-delay: .14s; }
+      .pack-swiss .credit   { animation-duration: .38s; animation-delay: .40s; }
+      .pack-swiss .chip     { animation-duration: .40s; border-radius: 2px; }
+      .pack-swiss .rule     { height: 10px; width: 160px; animation-duration: .40s; }
+
+      .pack-swiss h1 {
+        /* vmin rather than vw: a landscape card has far less vertical room
+           than a portrait one at the same width, and a vw-only size (tried
+           first) sized text for the width and ran the longer closing
+           headline off the bottom of the frame. overflow-wrap is a safety
+           net for whatever single word is longest in a given plan's copy —
+           breaking it is preferable to letting it run past the card edge. */
+        font-size: clamp(72px, 9vmin, 150px); line-height: .96;
+        overflow-wrap: anywhere;
+        animation-name: swissReveal; animation-duration: .42s;
+        animation-timing-function: cubic-bezier(.16,1,.3,1); animation-delay: .08s;
+      }
+      @keyframes swissReveal {
+        from { clip-path: inset(0 0 100% 0); }
+        to   { clip-path: inset(0 0 0% 0); }
+      }
+
+      .pack-swiss .pack-deco .swiss-block-a {
+        display: block; position: absolute; top: 0; right: 0;
+        width: 110px; height: 100%; background: var(--accent);
+        transform-origin: top; animation: swissBlockV .40s cubic-bezier(.16,1,.3,1) both;
+      }
+      .pack-swiss .pack-deco .swiss-block-b {
+        display: block; position: absolute; left: 0; bottom: 0;
+        width: 100%; height: 96px; background: var(--ink);
+        transform-origin: left; animation: swissBlockH .40s cubic-bezier(.16,1,.3,1) .06s both;
+      }
+      @keyframes swissBlockV { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+      @keyframes swissBlockH { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
     </style>
   </head>
-  <body>
-    <div class="card">__BODY__</div>
+  <body class="pack-__PACK__">
+    <div class="card">
+      __BODY__
+      <div class="pack-deco" aria-hidden="true">
+        <div class="scanlines"></div>
+        <div class="bp-grid"></div>
+        <svg class="blueprint-lines" viewBox="0 0 __VW__ __VH__">__BLUEPRINT_PATHS__</svg>
+        <div class="swiss-block swiss-block-a"></div>
+        <div class="swiss-block swiss-block-b"></div>
+      </div>
+    </div>
   </body>
 </html>

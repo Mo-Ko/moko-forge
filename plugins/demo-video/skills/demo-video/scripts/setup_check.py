@@ -47,6 +47,15 @@ SKILL_ROOT = Path(__file__).resolve().parent.parent
 PIP_PACKAGES = ["kokoro", "soundfile"]
 BREW_PACKAGES = {"ffmpeg-full": "ffmpeg-full", "espeak-ng": "espeak-ng", "woff2": "woff2"}
 
+# Distro package names for the same tools. A stock distro ffmpeg is built with
+# libass already (unlike Homebrew's default), so Linux installs plain "ffmpeg"
+# rather than a "-full" variant — the check step still verifies the binary can
+# actually burn captions rather than trusting the package name.
+LINUX_PACKAGES = {
+    "apt": {"ffmpeg": "ffmpeg", "espeak-ng": "espeak-ng", "woff2": "woff2"},
+    "dnf": {"ffmpeg": "ffmpeg", "espeak-ng": "espeak-ng", "woff2": "woff2-tools"},
+}
+
 
 def have(cmd: str) -> bool:
     return shutil.which(cmd) is not None
@@ -57,15 +66,54 @@ def brew_installed(formula: str) -> bool:
                           capture_output=True).returncode == 0
 
 
+def platform_kind() -> str:
+    """darwin, linux, or windows — the three the pipeline knows about.
+
+    Read live rather than cached at import time so a test can monkeypatch
+    sys.platform and exercise each branch without a second machine.
+    """
+    p = sys.platform
+    if p == "darwin":
+        return "darwin"
+    if p.startswith("linux"):
+        return "linux"
+    return "windows"  # win32, cygwin, msys — none of them supported today
+
+
+def linux_pkg_manager() -> str | None:
+    if have("apt-get") or have("apt"):
+        return "apt"
+    if have("dnf"):
+        return "dnf"
+    return None
+
+
 def check(venv: Path) -> dict:
     state = {}
+    kind = platform_kind()
+    state["macos"] = kind == "darwin"
 
-    state["macos"] = sys.platform == "darwin"
-    state["brew"] = have("brew")
+    if kind == "windows":
+        # Nothing below is meaningful on an unsupported platform; report()
+        # explains why rather than walking through per-tool probes. Kept out
+        # of the dict entirely rather than stamped false, so --json stays the
+        # same shape it always was on the platforms that are supported.
+        return state
+
+    if kind == "darwin":
+        state["brew"] = have("brew")
+    else:
+        state["pkg_manager"] = linux_pkg_manager()
+
     state["node"] = have("node")
 
-    ffmpeg = next((c for c in FFMPEG_CANDIDATES if Path(c).exists() and _has_filters(c)), None)
-    state["ffmpeg_full"] = ffmpeg
+    if kind == "darwin":
+        ffmpeg = next((c for c in FFMPEG_CANDIDATES if Path(c).exists() and _has_filters(c)), None)
+        state["ffmpeg_full"] = ffmpeg
+    else:
+        candidate = shutil.which("ffmpeg")
+        state["ffmpeg_full"] = candidate if candidate and _has_filters(candidate) else None
+
     state["espeak"] = have("espeak-ng")
     state["woff2"] = have("woff2_decompress")
 
@@ -84,29 +132,51 @@ def check(venv: Path) -> dict:
     return state
 
 
+def report_windows() -> list[str]:
+    stamp_fail("Windows", "this pipeline has not been ported")
+    print()
+    print("Not attempting installs. A Windows port would need:")
+    print("  - ffmpeg with libass, resolved by capability the way macOS/Linux do")
+    print("    (a winget/choco package, not assumed — same keg-path trap as Homebrew)")
+    print("  - espeak-ng and woff2 tools available on PATH the same way")
+    print("  - a venv layout of Scripts\\python.exe rather than bin/python")
+    print("  - install() writing to that layout instead of assuming POSIX paths")
+    return ["platform"]
+
+
 def report(state: dict, venv: Path) -> list[str]:
     missing = []
     print("Toolchain:\n")
 
+    if platform_kind() == "windows":
+        return report_windows()
+
     if state["macos"]:
         stamp_ok("macOS")
+    elif state["pkg_manager"]:
+        stamp_ok(f"Linux ({state['pkg_manager']})")
     else:
-        stamp_fail("macOS", "this pipeline assumes macOS (Homebrew paths, keg-only ffmpeg-full)")
-        missing.append("platform")
+        stamp_fail("Linux", "no apt or dnf found on PATH — install packages by hand")
+        missing.append("pkg_manager")
 
-    (stamp_ok if state["brew"] else stamp_fail)("homebrew")
-    if not state["brew"]:
-        missing.append("brew")
+    if state["macos"]:
+        (stamp_ok if state["brew"] else stamp_fail)("homebrew")
+        if not state["brew"]:
+            missing.append("brew")
 
     (stamp_ok if state["node"] else stamp_fail)("node", "browser capture stages")
     if not state["node"]:
         missing.append("node")
 
+    # A stock distro ffmpeg is usually built with libass already, so Linux
+    # checks the binary's own capabilities rather than assuming a keg-only
+    # "-full" package the way Homebrew requires.
+    ffmpeg_name = "ffmpeg-full" if state["macos"] else "ffmpeg"
     if state["ffmpeg_full"]:
-        stamp_ok("ffmpeg-full", state["ffmpeg_full"])
+        stamp_ok(ffmpeg_name, state["ffmpeg_full"])
     else:
-        stamp_fail("ffmpeg-full", "no ffmpeg with libass — captions cannot be burned")
-        missing.append("ffmpeg-full")
+        stamp_fail(ffmpeg_name, "no ffmpeg with libass — captions cannot be burned")
+        missing.append(ffmpeg_name)
 
     (stamp_ok if state["espeak"] else stamp_fail)("espeak-ng", "kokoro phonemiser")
     if not state["espeak"]:
@@ -133,16 +203,34 @@ def report(state: dict, venv: Path) -> list[str]:
     return missing
 
 
-def install(missing: list[str], venv: Path) -> int:
-    brew_needed = [m for m in missing if m in BREW_PACKAGES]
-    if brew_needed:
-        if not have("brew"):
-            print("error: Homebrew is required to install " + ", ".join(brew_needed))
-            return 2
-        print(f"\nInstalling via Homebrew: {' '.join(brew_needed)}")
-        rc = subprocess.run(["brew", "install", *brew_needed]).returncode
-        if rc != 0:
-            return rc
+def install(missing: list[str], venv: Path, state: dict) -> int:
+    kind = platform_kind()
+
+    if kind == "darwin":
+        brew_needed = [m for m in missing if m in BREW_PACKAGES]
+        if brew_needed:
+            if not have("brew"):
+                print("error: Homebrew is required to install " + ", ".join(brew_needed))
+                return 2
+            print(f"\nInstalling via Homebrew: {' '.join(brew_needed)}")
+            rc = subprocess.run(["brew", "install", *brew_needed]).returncode
+            if rc != 0:
+                return rc
+
+    elif kind == "linux":
+        pkg_manager = state.get("pkg_manager")
+        pkg_map = LINUX_PACKAGES.get(pkg_manager, {})
+        pkg_needed = [m for m in missing if m in pkg_map]
+        if pkg_needed:
+            if not pkg_manager:
+                print("error: no apt or dnf found — install by hand: " + ", ".join(pkg_needed))
+                return 2
+            install_cmd = (["sudo", "apt-get", "install", "-y"] if pkg_manager == "apt"
+                           else ["sudo", "dnf", "install", "-y"])
+            print(f"\nInstalling via {pkg_manager}: {' '.join(pkg_needed)}")
+            rc = subprocess.run([*install_cmd, *(pkg_map[m] for m in pkg_needed)]).returncode
+            if rc != 0:
+                return rc
 
     if "kokoro" in missing:
         if not venv.exists():
@@ -170,7 +258,16 @@ def install(missing: list[str], venv: Path) -> int:
 
     if "node" in missing:
         print("\nnode is missing. Install it yourself rather than through this script:")
-        print("  brew install node        (or use your existing version manager)")
+        if kind == "linux":
+            pm = state.get("pkg_manager")
+            if pm == "apt":
+                print("  sudo apt-get install nodejs npm   (or use your existing version manager)")
+            elif pm == "dnf":
+                print("  sudo dnf install nodejs npm       (or use your existing version manager)")
+            else:
+                print("  install node from your distro's package manager or a version manager")
+        else:
+            print("  brew install node        (or use your existing version manager)")
 
     return 0
 
@@ -191,6 +288,9 @@ def main() -> int:
 
     missing = report(state, args.venv)
 
+    if platform_kind() == "windows":
+        return 1  # report_windows already said everything there is to say
+
     if not missing:
         print(f"\nReady. Python: {args.venv / 'bin' / 'python'}")
         return 0
@@ -198,14 +298,22 @@ def main() -> int:
     print(f"\nMissing: {', '.join(missing)}")
     if not args.install:
         print("\nRe-run with --install to fix, or install by hand:")
-        for m in missing:
-            if m in BREW_PACKAGES:
-                print(f"  brew install {BREW_PACKAGES[m]}")
+        if state["macos"]:
+            for m in missing:
+                if m in BREW_PACKAGES:
+                    print(f"  brew install {BREW_PACKAGES[m]}")
+        else:
+            pkg_manager = state.get("pkg_manager")
+            pkg_map = LINUX_PACKAGES.get(pkg_manager, {})
+            install_word = "apt-get" if pkg_manager == "apt" else "dnf"
+            for m in missing:
+                if m in pkg_map:
+                    print(f"  sudo {install_word} install {pkg_map[m]}")
         if "kokoro" in missing:
             print(f"  python3 -m venv {args.venv} && {args.venv}/bin/pip install {' '.join(PIP_PACKAGES)}")
         return 1
 
-    rc = install(missing, args.venv)
+    rc = install(missing, args.venv, state)
     if rc != 0:
         return rc
 
