@@ -46,7 +46,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib import (  # noqa: E402
     Workspace, base_parser, duration_of, ffprobe_for, find_ffmpeg, load_plan,
-    stamp_fail, stamp_ok, stamp_skip, stamp_warn,
+    resolve_config, stamp_fail, stamp_ok, stamp_skip, stamp_warn,
 )
 
 # Words and punctuation that read as machine-drafted to a technical audience.
@@ -183,7 +183,8 @@ def check_card_determinism(ws: Workspace, report: Report) -> None:
 
 def main() -> int:
     ap = base_parser(__doc__)
-    ap.add_argument("--target-lufs", type=float, default=-16.0)
+    ap.add_argument("--target-lufs", type=float, default=None,
+                     help="override the configured target (plan > config > -16.0)")
     ap.add_argument("--tolerance", type=float, default=1.0)
     ap.add_argument("--strict", action="store_true",
                     help="treat dead air and language tells as failures too")
@@ -198,8 +199,9 @@ def main() -> int:
     if not video.exists():
         return int(print(f"error: no video at {video}. Run build.py first.") or 2)
 
-    cfg = plan.get("config", {})
-    want_fps = cfg.get("fps", 30)
+    cfg = resolve_config(plan)
+    want_fps = cfg["fps"]
+    target_lufs = args.target_lufs if args.target_lufs is not None else cfg["targetLufs"]
     report = Report()
 
     print(f"Verifying {video}\n")
@@ -213,7 +215,7 @@ def main() -> int:
     dur = duration_of(video, ffmpeg)
     size_mb = video.stat().st_size / 1_048_576
 
-    vp = cfg.get("viewport", {})
+    vp = plan.get("config", {}).get("viewport", {})  # not a covered config key
     want_w, want_h = vp.get("width", 1920), vp.get("height", 1080)
     report.check(v.get("codec_name") == "h264" and v.get("width") == want_w and v.get("height") == want_h,
                  "container", f"{v.get('codec_name')} {v.get('width')}x{v.get('height')}")
@@ -232,8 +234,8 @@ def main() -> int:
     if lufs is None:
         report.check(False, "loudness", "could not measure", fatal=False)
     else:
-        report.check(abs(lufs - args.target_lufs) <= args.tolerance,
-                     "loudness", f"{lufs:.1f} LUFS (target {args.target_lufs:g} ±{args.tolerance:g})")
+        report.check(abs(lufs - target_lufs) <= args.tolerance,
+                     "loudness", f"{lufs:.1f} LUFS (target {target_lufs:g} ±{args.tolerance:g})")
 
     spans = freeze_spans(video, ffmpeg)
     if spans:

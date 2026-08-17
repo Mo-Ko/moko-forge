@@ -180,9 +180,22 @@ says so when that happens, and then you set `cards.theme.accent` by hand.
 This is fast, free and offline. It prints each beat's real duration, which is
 what you tune the action timings against. Run it before recording anything.
 
-For voice choice, `--audition` renders one line in several voices. Neutral
-mid-register reads as documentary; bright "explainer" voices undercut a
-technical demo.
+For voice choice, `--audition` renders one line in several voices, and accepts
+`--speed`. Neutral mid-register reads as documentary; bright "explainer"
+voices undercut a technical demo. `narrate.py --voices` lists every voice
+actually installed, grouped by prefix (`bm_*` British, `am_*` American, and so
+on).
+
+Machine-wide defaults — the voice you always reach for, its speed, caption
+style, crossfade length, fps, target loudness, whether to always render a
+social crop — belong in `~/.config/demo-video/config.json` (respects
+`XDG_CONFIG_HOME`), not in every plan. Precedence is strict and the same
+everywhere it applies: **a beat's own `voice` > the plan's `config` > this
+file > the built-in default.** Identity — name, personal site — is not a key
+here; it is asked per run in step 3, because it belongs to the video, not the
+machine. A voice named anywhere in that chain that is not actually installed
+refuses with a non-zero exit naming the voice and `--voices`, rather than
+letting Kokoro silently fetch whatever it can reach.
 
 ### 6. Probe, storyboard, then stop for approval
 
