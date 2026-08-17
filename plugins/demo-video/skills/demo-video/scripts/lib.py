@@ -29,6 +29,24 @@ FFMPEG_CANDIDATES = [
 
 REQUIRED_FILTERS = ("subtitles", "zoompan", "xfade", "loudnorm")
 
+# Built-in defaults for every config key a plan or the user config file can
+# set. `crossfade` defaults to None rather than a number: unset means each
+# transition picks its own length (see build.py's TRANSITION_SECONDS), and a
+# numeric default here would silently pin every cut to one duration. `langCode`
+# is similarly None — narrate.py derives it from the voice when unset. Identity
+# (name, site) is deliberately absent: it is asked per run, not configured.
+CONFIG_DEFAULTS: dict = {
+    "voice": "bm_george",
+    "langCode": None,
+    "speed": 1.0,
+    "captionStyle": {},
+    "crossfade": None,
+    "fps": 30,
+    "deviceScaleFactor": 2,
+    "targetLufs": -16.0,
+    "deliverables": {},
+}
+
 
 def find_ffmpeg(strict: bool = True) -> str:
     """Return an ffmpeg that can actually render text, or explain what is wrong."""
@@ -116,6 +134,51 @@ class Workspace:
     def roi(self) -> Path: return self.dir("roi")
     @property
     def out(self) -> Path: return self.dir("out")
+
+
+def config_path() -> Path:
+    """~/.config/demo-video/config.json, honouring XDG_CONFIG_HOME."""
+    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    return Path(base) / "demo-video" / "config.json"
+
+
+def load_user_config() -> dict:
+    path = config_path()
+    if not path.exists():
+        return {}
+    try:
+        return json.loads(path.read_text())
+    except json.JSONDecodeError as exc:
+        sys.exit(f"error: config at {path} is not valid JSON — {exc}")
+
+
+def resolve_config(plan: dict) -> dict:
+    """Merge precedence: plan['config'] > user config file > built-in default.
+
+    Implemented once and used by every stage — a per-script ad hoc merge is
+    how one stage quietly drifts from another's idea of a default. Dict-valued
+    keys (captionStyle, deliverables) merge key-by-key, same as a plan's
+    config has always merged onto DEFAULT_STYLE; scalar keys take the
+    highest-precedence layer that actually set one.
+    """
+    user_cfg = load_user_config()
+    plan_cfg = plan.get("config") or {}
+    resolved: dict = {}
+    for key, default in CONFIG_DEFAULTS.items():
+        layers = [default, user_cfg.get(key), plan_cfg.get(key)]
+        if isinstance(default, dict):
+            merged: dict = {}
+            for layer in layers:
+                if isinstance(layer, dict):
+                    merged.update(layer)
+            resolved[key] = merged
+        else:
+            value = default
+            for layer in layers[1:]:
+                if layer is not None:
+                    value = layer
+            resolved[key] = value
+    return resolved
 
 
 def load_plan(path: Path) -> dict:

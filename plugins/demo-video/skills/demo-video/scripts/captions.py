@@ -28,7 +28,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lib import Workspace, base_parser, load_plan  # noqa: E402
+from lib import Workspace, base_parser, load_plan, resolve_config  # noqa: E402
 
 # Default palette: warm off-white on a dark scrim reads on both light and dark
 # UIs, which matters because we cannot know what the recorded app looks like.
@@ -151,7 +151,8 @@ def main() -> int:
 
     plan = load_plan(args.plan)
     ws = Workspace(args.workspace)
-    style = {**DEFAULT_STYLE, **plan.get("config", {}).get("captionStyle", {})}
+    cfg = resolve_config(plan)
+    style = {**DEFAULT_STYLE, **cfg["captionStyle"]}
     # Caption geometry follows the frame: PlayRes must match the video or every
     # size and margin lands scaled, and line length must shrink as fonts grow.
     vp = plan.get("config", {}).get("viewport", {})

@@ -43,7 +43,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib import (  # noqa: E402
-    Workspace, base_parser, duration_of, find_ffmpeg, load_plan, run,
+    Workspace, base_parser, duration_of, find_ffmpeg, load_plan, resolve_config, run,
 )
 
 W, H, FPS = 1920, 1080, 30
@@ -231,7 +231,7 @@ def render_beat(beat: dict, ws: Workspace, plan: dict, ffmpeg: str, fontsdir: Pa
 
 
 def concat(clips: list[tuple[str, Path, float]], out: Path, ffmpeg: str,
-           transitions: list[str], durations: list[float]) -> None:
+           transitions: list[str], durations: list[float], target_lufs: float = -16.0) -> None:
     if len(clips) == 1:
         shutil.copy(clips[0][1], out)
         return
@@ -250,10 +250,11 @@ def concat(clips: list[tuple[str, Path, float]], out: Path, ffmpeg: str,
         if i < len(clips) - 1:
             offset += clips[i][2] - durations[i]
 
-    # Normalise the mix to the loudness verify.py gates on. Voices land at
-    # different natural levels (bm_george sits near -16 LUFS, am_michael near
-    # -17.3), and the gate must not depend on which voice the plan picked.
-    parts.append(f"[{aprev}]loudnorm=I=-16:TP=-1.5:LRA=11[aout]")
+    # Normalise the mix to the loudness verify.py gates on (configurable via
+    # encode.targetLufs; -16 by default). Voices land at different natural
+    # levels (bm_george sits near -16 LUFS, am_michael near -17.3), and the
+    # gate must not depend on which voice the plan picked.
+    parts.append(f"[{aprev}]loudnorm=I={target_lufs:g}:TP=-1.5:LRA=11[aout]")
     run([
         ffmpeg, "-y", "-loglevel", "error", *inputs,
         "-filter_complex", ";".join(parts),
@@ -290,14 +291,23 @@ def main() -> int:
     ffmpeg = find_ffmpeg()
     plan = load_plan(args.plan)
     ws = Workspace(args.workspace)
+    cfg = resolve_config(plan)
     # The output frame is whatever the plan filmed, not a constant: a 9:16
     # short is composed vertically, and pillarboxing it into 16:9 would undo
-    # the composition while every gate still read "1080p, fine".
+    # the composition while every gate still read "1080p, fine". viewport is
+    # not a covered config key — it is tied to the actual capture, not a
+    # machine-wide preference.
     global W, H, FPS
     vp = plan.get("config", {}).get("viewport", {})
     W, H = vp.get("width", 1920), vp.get("height", 1080)
-    FPS = plan.get("config", {}).get("fps", 30)
-    crossfade = plan.get("config", {}).get("crossfade", 0.25)
+    FPS = cfg["fps"]
+    # --social explicitly given wins; otherwise a plan or the user config can
+    # opt every render of this repo into a social crop without repeating the flag.
+    social_ratio = args.social or cfg["deliverables"].get("social")
+    if social_ratio not in (None, "9:16", "1:1"):
+        return int(print(
+            f"error: deliverables.social must be '9:16' or '1:1', got {social_ratio!r}"
+        ) or 2)
 
     fontsdir = ws.root / "fonts"
     fontsdir = fontsdir if fontsdir.exists() and any(fontsdir.iterdir()) else None
@@ -325,11 +335,11 @@ def main() -> int:
     final = ws.out / "demo.mp4"
     cuts = max(0, len(rendered) - 1)
     transitions = seeded_transitions(plan, cuts)
-    # A plan may pin the length; otherwise each transition gets the time its
-    # kind needs.
-    pinned = plan.get("config", {}).get("crossfade")
+    # A plan or the user config may pin the length; otherwise each transition
+    # gets the time its kind needs.
+    pinned = cfg["crossfade"]
     durations = [pinned if pinned else TRANSITION_SECONDS.get(t, 0.35) for t in transitions]
-    concat(rendered, final, ffmpeg, transitions, durations)
+    concat(rendered, final, ffmpeg, transitions, durations, cfg["targetLufs"])
 
     # Offsets for the soft track, on the same arithmetic as the xfade chain so
     # the SRT lines up with the burned captions.
@@ -352,10 +362,10 @@ def main() -> int:
             "subtitle mux")
         muxed.replace(final)
 
-    if args.social:
+    if social_ratio:
         social = ws.out / "demo-social.mp4"
-        social_crop(final, social, args.social, ffmpeg)
-        print(f"  social ({args.social}): {social}")
+        social_crop(final, social, social_ratio, ffmpeg)
+        print(f"  social ({social_ratio}): {social}")
 
     if not args.keep_stage:
         shutil.rmtree(ws.root / "stage", ignore_errors=True)
