@@ -6,23 +6,23 @@ Ordered by what would actually change the output, not by effort.
 
 The largest unbuilt piece, and the one requested explicitly.
 
-- [ ] `~/.config/demo-video/config.json` for everything except identity, which
+- [x] `~/.config/demo-video/config.json` for everything except identity, which
       is asked per run by choice. Should cover: voice, caption style (font,
       size, position, scrim opacity), pacing (words-per-second budget,
       transition lengths, default holds, wait-compression target), encode
       settings (CRF, preset, target LUFS, resolution, fps), and which
       deliverables to produce.
-- [ ] Plan-level overrides win over config, config wins over built-in defaults.
+- [x] Plan-level overrides win over config, config wins over built-in defaults.
       Keep the precedence explicit in `SKILL.md`; a silent three-way merge is
       hard to debug when a value is not what you expected.
-- [ ] Voice browser. Kokoro ships dozens (`bm_*` British, `am_*` American, and
+- [x] Voice browser. Kokoro ships dozens (`bm_*` British, `am_*` American, and
       so on). `narrate.py --audition` already renders one line in a handful of
       candidates; extend it to list everything available and to accept a speed
       setting.
-- [ ] Per-beat voice override in the plan. Probably a gimmick for a closing
+- [x] Per-beat voice override in the plan. Probably a gimmick for a closing
       line, but cheap once voices are configurable, and worth trying once before
       deciding it is a gimmick.
-- [ ] Decide what happens when a configured voice is not installed: fall back
+- [x] Decide what happens when a configured voice is not installed: fall back
       with a warning, or refuse. Falling back silently would mean a video
       narrated in the wrong voice with nothing saying so, which is the same
       class of failure as the palette bug.
@@ -32,15 +32,15 @@ The largest unbuilt piece, and the one requested explicitly.
 Variety today comes from palette and transition only, so two videos still share
 one composition.
 
-- [ ] Terminal / Phosphor: near-black, monospace, discrete `steps()` typing
+- [x] Terminal / Phosphor: near-black, monospace, discrete `steps()` typing
       rather than easing, blinking block cursor, CSS scanlines.
-- [ ] Blueprint / Schematic: hairline grid, SVG paths that draw themselves via
+- [x] Blueprint / Schematic: hairline grid, SVG paths that draw themselves via
       `stroke-dashoffset`, linear easing so it reads as mechanical.
-- [ ] Swiss Poster: flat saturated blocks, enormous type uncovered by
+- [x] Swiss Poster: flat saturated blocks, enormous type uncovered by
       `clip-path` masks rather than faded, 350-450ms and confident.
-- [ ] Pack chosen deterministically from the repo hash, same mechanism as the
+- [x] Pack chosen deterministically from the repo hash, same mechanism as the
       transition. Store the choice in the plan so it is visible and overridable.
-- [ ] Ambient Gradient is deliberately excluded: it needs blur, which is GPU
+- [x] Ambient Gradient is deliberately excluded: it needs blur, which is GPU
       path dependent and would cost byte-identical reproducibility.
 
 ## Finish eval iteration-1
@@ -74,7 +74,7 @@ evidence — the gaps listed under Correctness below.
 
 ## Correctness gaps
 
-- [ ] `verify.py` should assert card-frame determinism by hashing a few frames.
+- [x] `verify.py` should assert card-frame determinism by hashing a few frames.
       The frame-0 fix (a throwaway capture at a *different* animation time) is
       empirical, not explained, so a Chrome update could regress it silently.
       Better to fail loudly than to ship a video nobody knows drifted.
@@ -91,22 +91,24 @@ evidence — the gaps listed under Correctness below.
 
 Needed before this is genuinely usable by anyone who is not on a Mac.
 
-- [ ] `setup_check.py`: branch on platform and use `apt`/`dnf` instead of
+- [x] `setup_check.py`: branch on platform and use `apt`/`dnf` instead of
       `brew`. The packages exist on Linux; the gate is the only blocker.
-- [ ] `lib.mjs` `cachedChromes()`: the cached-Chrome path is hardcoded to
+- [x] `lib.mjs` `cachedChromes()`: the cached-Chrome path is hardcoded to
       `chrome-mac-arm64/Google Chrome for Testing.app`. Linux is
       `chrome-linux64/chrome`, Windows `chrome-win64/chrome.exe`.
-- [ ] Verify the ffmpeg fallback actually works on Linux. `lib.py` already falls
+- [ ] Verify the ffmpeg fallback actually works on Linux (code paths are in; untested on real hardware). `lib.py` already falls
       back to `ffmpeg` on `PATH` when that build has the needed filters, so a
       distro ffmpeg with libass may need no change at all - worth confirming
       rather than assuming.
-- [ ] `narrate.py` prints an `afplay` hint. Cosmetic, but wrong everywhere else.
-- [ ] Windows is the harder case: `espeak-ng` (Kokoro's phonemiser) and
+- [x] `narrate.py` prints an `afplay` hint. Cosmetic, but wrong everywhere else.
+- [x] Windows is the harder case: `espeak-ng` (Kokoro's phonemiser) and
       `woff2_decompress` are not one-command installs there. Decide whether to
       support it properly or say plainly that it is unsupported.
 
 ## Smaller things
 
+- [ ] `narrate.py --voices` still requires --plan/--workspace at the argparse
+      level; the voice browser should run standalone.
 - [ ] Cheap repo understanding. Currently the model reads its way through the
       tree, which dominates token cost. A documented procedure in `SKILL.md`
       was the chosen approach over a script; it still needs writing.
