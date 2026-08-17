@@ -80,6 +80,7 @@ silently filming a UI that no longer matches.
 ```jsonc
 {
   "theme": { "ground": "#FAF9F6", "ink": "#1A1917", "accent": "#16324F" },
+  "pack": "editorial",
   "title":   { "headline": "Describe an API.", "quiet": "Get a live mock.",
                "sub": "Every frontend starts the same way: waiting on an API that doesn't exist yet." },
   "closing": { "headline": "Chat to a live,", "quiet": "stateful API mock.",
@@ -89,6 +90,14 @@ silently filming a UI that no longer matches.
 
 `quiet` is the second line, set in a lighter ink — it gives a two-line headline
 some typographic movement without needing a second element.
+
+`pack` picks the card's visual style: `editorial` (the default look above),
+`phosphor` (near-black CRT terminal, monospace, typing reveal), `blueprint`
+(hairline grid, self-drawing frame) or `swiss` (flat saturated blocks,
+enormous clip-path type). Omit it and `cards.mjs` derives one deterministically
+from `repo.name` and writes its choice back into this file, the same way
+`theme.mjs --write` does — so re-running the same plan repeats the same pack,
+and you can always override the written value by hand.
 
 Keep the closing card to four groups or fewer (name, headline, chips, credit).
 Identity is rendered as **one line**, not stacked elements: a card is scanned as

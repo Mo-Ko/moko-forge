@@ -63,6 +63,22 @@ function stack(family, fallback) {
 
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex')
 
+// Visual style packs for the card renderer. `editorial` is the original
+// look and stays the default rendering path — its CSS in card.html is
+// unconditional, and none of the other packs' rules are scoped to match it,
+// so selecting it byte-for-byte reproduces a pre-pack render.
+const PACKS = ['editorial', 'phosphor', 'blueprint', 'swiss']
+
+// Deterministic from the repo, same idiom build.py's seeded_transitions()
+// uses for transition choice (hash a seed+salt string, no cross-script
+// import): re-rendering the same project always lands on the same pack,
+// and unrelated projects still land on different ones.
+function seededPack(plan) {
+  const seed = plan.config?.seed || plan.repo?.name || 'demo'
+  const digest = createHash('sha256').update(`${seed}:cards.pack`).digest()
+  return PACKS[digest[0] % PACKS.length]
+}
+
 // A human-readable description of how two same-purpose PNGs differ, for the
 // determinism self-check's failure message. Byte offset is more actionable
 // than a hash mismatch alone when tracking down what a Chrome update changed.
@@ -75,6 +91,30 @@ function byteDelta(expected, actual) {
     if (expected[i] !== actual[i]) return `same length, first differing byte at offset ${i}`
   }
   return 'byte-identical' // callers only reach here after a failed .equals() check
+}
+
+// Path geometry for the blueprint pack's self-drawing frame, in real pixel
+// coordinates rather than a stretched 0-100 viewBox. A square viewBox
+// non-uniformly scaled to fit the card's actual (often far from square)
+// aspect ratio, combined with an animated stroke-dashoffset, was the cause of
+// a real frame-0 capture mismatch at some viewport sizes — see the CSS
+// comment beside .blueprint-lines in card.html. Computing coordinates for
+// the exact vw/vh here means the SVG's viewBox never needs to stretch.
+function blueprintPaths(vw, vh) {
+  const m = 64 // inset from the card edge
+  const c = 18 // corner bracket arm length
+  const accentW = Math.round(vw * 0.22)
+  const accentY = vh - m - 26
+  const frame = `M ${m} ${m} L ${vw - m} ${m} L ${vw - m} ${vh - m} L ${m} ${vh - m} Z`
+  const cornerTL = `M ${m} ${m + c} L ${m} ${m} L ${m + c} ${m}`
+  const cornerBR = `M ${vw - m} ${vh - m - c} L ${vw - m} ${vh - m} L ${vw - m - c} ${vh - m}`
+  const accent = `M ${m + 40} ${accentY} L ${m + 40 + accentW} ${accentY}`
+  return [
+    `<path pathLength="1" class="bp-frame" d="${frame}" />`,
+    `<path pathLength="1" class="bp-corner-tl" d="${cornerTL}" />`,
+    `<path pathLength="1" class="bp-corner-br" d="${cornerBR}" />`,
+    `<path pathLength="1" class="bp-accent" d="${accent}" />`,
+  ].join('')
 }
 
 function escapeHtml(s) {
@@ -121,6 +161,20 @@ async function main() {
   const template = await readFile(join(HERE, '..', 'assets', 'cards', 'card.html'), 'utf8')
 
   const theme = { ...DEFAULT_THEME, ...(plan.cards?.theme || {}) }
+
+  // Plan wins if set. Otherwise compute it and write it back, same precedent
+  // as theme.mjs's --write: the choice becomes a visible, ordinary plan
+  // value instead of a hidden side effect of re-running this script, and a
+  // later run of the same plan repeats it without recomputing anything.
+  const pack = plan.cards?.pack || seededPack(plan)
+  if (!plan.cards?.pack) {
+    plan.cards = { ...(plan.cards || {}), pack }
+    await writeFile(planPath, JSON.stringify(plan, null, 2) + '\n')
+    console.log(`  pack       ${pack}  (chosen from the repo name; written to ${planPath})`)
+  } else {
+    console.log(`  pack       ${pack}`)
+  }
+
   const fps = plan.config?.fps ?? 30
   // How long the card's motion lasts. build.py holds the final frame for the
   // rest of the beat, so this only needs to cover the animation itself.
@@ -152,7 +206,7 @@ async function main() {
       '--allow-file-access-from-files'],
   })
 
-  const kinds = Object.keys(plan.cards || {}).filter((k) => k !== 'theme')
+  const kinds = Object.keys(plan.cards || {}).filter((k) => k !== 'theme' && k !== 'pack')
   console.log(`Rendering ${kinds.length} card(s):`)
 
   // Sha256 of each card's first, middle and last frame, written to
@@ -176,6 +230,8 @@ async function main() {
       .replaceAll('__DISPLAY__', stack(fonts.display, SYSTEM.display))
       .replaceAll('__SANS__', stack(fonts.sans, SYSTEM.sans))
       .replaceAll('__MONO__', stack(fonts.mono, SYSTEM.mono))
+      .replaceAll('__PACK__', pack)
+      .replace('__BLUEPRINT_PATHS__', blueprintPaths(vw, vh))
 
     const tmp = join(dest, `.${kind}.html`)
     await writeFile(tmp, html)
