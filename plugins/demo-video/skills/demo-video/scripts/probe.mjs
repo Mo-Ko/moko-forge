@@ -112,6 +112,12 @@ async function main() {
         const label = describe(step)
         let grade = 'ok', detail = ''
         try {
+          // `waitFor` exists because its selector appears over time — a surface
+          // page's done-flag, a late-rendering panel. Grade it after waiting,
+          // not against the instant the page landed.
+          if (step.do === 'waitFor') {
+            await page.waitForSelector(step.selector, { timeout: step.timeout ?? 15000 }).catch(() => {})
+          }
           const matches = await countMatches(page, locator)
           const el = await findOne(page, locator)
           const box = await el.boundingBox()
