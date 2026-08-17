@@ -24,7 +24,7 @@ import { readFile, writeFile, unlink } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
-import { HERE, ensureDir, parseArgs, requireArgs, launchBrowser } from './lib.mjs'
+import { HERE, ensureDir, parseArgs, requireArgs, launchBrowser, resolveConfig } from './lib.mjs'
 
 const args = parseArgs(process.argv.slice(2))
 const [planPath, wsPath] = requireArgs(args, ['plan', 'workspace'])
@@ -157,6 +157,7 @@ function bodyFor(kind, plan) {
 
 async function main() {
   const plan = JSON.parse(await readFile(planPath, 'utf8'))
+  const cfg = resolveConfig(plan)
   const dest = await ensureDir(join(wsPath, 'cards'))
   const template = await readFile(join(HERE, '..', 'assets', 'cards', 'card.html'), 'utf8')
 
@@ -175,7 +176,7 @@ async function main() {
     console.log(`  pack       ${pack}`)
   }
 
-  const fps = plan.config?.fps ?? 30
+  const fps = cfg.fps
   // How long the card's motion lasts. build.py holds the final frame for the
   // rest of the beat, so this only needs to cover the animation itself.
   const motionSeconds = plan.cards?.motionSeconds ?? 2.2

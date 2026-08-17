@@ -40,7 +40,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib import (  # noqa: E402
-    Workspace, base_parser, beats_of, find_ffmpeg, load_plan, resolve_config, run,
+    Workspace, base_parser, beats_of, find_ffmpeg, load_plan, load_user_config,
+    resolve_config, run,
 )
 
 SAMPLE_RATE = 24_000
@@ -86,8 +87,9 @@ def installed_voices() -> list[str]:
 def print_voices() -> None:
     voices = installed_voices()
     if not voices:
-        print("No voices installed yet — run setup_check.py, or render once to let "
-              "Kokoro fetch the default voice.")
+        print("No voices installed yet. If kokoro is not set up, run setup_check.py "
+              "first. Otherwise just render — an unconfigured run uses the built-in "
+              "default voice, and Kokoro fetches it on first use.")
         return
     groups: dict[str, list[str]] = {}
     for v in voices:
@@ -97,16 +99,30 @@ def print_voices() -> None:
         print(f"  {prefix}  {', '.join(groups[prefix])}")
 
 
-def require_voice_installed(voice: str) -> None:
-    """Refuse a voice kokoro would otherwise silently fetch from the hub.
+def require_voice_installed(voice: str, chosen: bool) -> None:
+    """Refuse a CHOSEN voice kokoro would otherwise silently fetch from the hub.
 
     Same failure class as the palette bug: a silent fallback to whatever is
     reachable reads as correct until someone notices the wrong voice shipped.
     A configured or per-beat voice that is not already on disk is a mistake to
     surface now, not a download to perform mid-render.
+
+    But that only holds when someone actually chose the voice — via the
+    config file, plan.config.voice, a per-beat voice, or --voice. When
+    `chosen` is False, the voice in play is only the built-in default
+    (nothing overrode it), and on a fresh machine with an empty cache that
+    default is never installed either. Refusing it there is a first-run
+    deadlock: the remedy this error itself prints ("render once to let
+    Kokoro fetch it") is the exact action the refusal blocks. So let Kokoro's
+    own lazy fetch handle that one case, same as any other published plugin's
+    first run.
     """
     installed = installed_voices()
     if voice in installed:
+        return
+    if not chosen:
+        print(f"  {voice}: not cached yet — this is the default voice, letting "
+              f"Kokoro fetch it now (first run only).")
         return
     sys.exit(
         f"error: voice {voice!r} is not installed.\n"
@@ -202,6 +218,14 @@ def main() -> int:
     voice = args.voice or cfg["voice"]
     speed = cfg["speed"]
 
+    # Whether the *run-level* voice was actually chosen by someone (CLI flag,
+    # plan.config.voice, or the user config file) as opposed to falling
+    # through to the built-in default untouched. Feeds require_voice_installed
+    # below — see its docstring for why the distinction matters.
+    user_cfg = load_user_config()
+    plan_cfg = plan.get("config") or {}
+    run_voice_chosen = bool(args.voice or plan_cfg.get("voice") or user_cfg.get("voice"))
+
     try:
         from kokoro import KPipeline
     except ImportError:
@@ -239,7 +263,8 @@ def main() -> int:
         # A beat's own voice always wins — set on the beat, not on the run,
         # because it names one line's speaker, not the whole video's.
         beat_voice = b.get("voice") or voice
-        require_voice_installed(beat_voice)
+        beat_voice_chosen = bool(b.get("voice")) or run_voice_chosen
+        require_voice_installed(beat_voice, beat_voice_chosen)
         beat_lang = cfg["langCode"] or ("b" if beat_voice.startswith("b") else "a")
         total += render_beat(pipeline_for(beat_lang), b, beat_voice, ws, ffmpeg, speed)
     print(f"\nTotal narration: {total:.1f}s")
