@@ -22,11 +22,12 @@ after it is not, which is why the checkpoint sits where it does.
 | 0 | Toolchain | `setup_check.py` reports what is missing, installs only with consent |
 | 1 | Understand | Reads the repo and states its understanding **before** planning |
 | 2 | Strategy | `web`, `terminal` or `code`, chosen by what the project's users look at |
-| 3 | Gather | Identity for the cards, how to start the app, anything costing quota |
+| 3 | Gather | Identity, where it will be published, how to start the app, quota costs |
 | 4 | Plan | Writes `demo.json`, then derives the palette and fonts from the project |
 | 5 | Narrate | Local TTS; prints each beat's real duration to tune against |
 | 6 | **Approve** | Probe every selector, render a storyboard, **stop for you** |
 | 7 | Record, assemble, verify | Capture, cut, and a measured pass/fail gate |
+| 8 | Deliver | The MP4, chosen stills, and copy written for that destination |
 
 ## Files it writes
 
@@ -45,6 +46,10 @@ to.
   out/demo-social.mp4  optional 9:16 or 1:1 crop
   out/captions.srt
 ```
+
+For a TikTok or Reels short, set `config.viewport` to 1080x1920 instead of
+cropping: the frame, cards and caption geometry all follow the plan, and
+`captions.py --karaoke` switches to per-word highlights.
 
 ## Scripts
 
@@ -88,6 +93,10 @@ anything it grades `ambiguous` by adding a `within` scope.
 never downloaded. `launchBrowser` falls back to any cached build, so this only
 surfaces when none exists: `npx puppeteer browsers install chrome`.
 
+**The voice spells a word letter by letter.** All-caps words the TTS does not
+know (README) come out as letters. Set the sound with a phoneme link in the
+narration, `[README](/ɹˈidmi/)`; the caption keeps the original spelling.
+
 **Dead air in the finished cut.** A beat's visuals ran out before its narration.
 Lengthen the actions rather than the tolerance.
 
@@ -98,8 +107,9 @@ stored UI preference in `config.localStorage`.
 
 ## Known gaps
 
-- `surface.py` has never been run; the `terminal` and `code` strategies are
-  written but unexercised.
+- The `code` strategy is written but has never been run. `terminal` has now
+  shipped real videos; its first run surfaced six bugs, so expect `code` to
+  need the same shakedown.
 - Variety across videos comes from palette and transitions only. One card
   layout, so two demos still share a composition.
 - No cold-agent evaluation. Everything it has produced was driven by whoever

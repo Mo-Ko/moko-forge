@@ -48,15 +48,15 @@ one composition.
 The eval workspace (`~/.claude/skills/demo-video-workspace/iteration-1/`) is
 half-run: one eval has both arms complete, the others stalled after metadata,
 and nothing was ever graded. One pass through the skill-creator loop closes
-this, and it also forces `surface.py` to execute and produces the first
-cold-agent evidence — the two gaps listed under Correctness below.
+this, exercises the `code` strategy, and produces the first cold-agent
+evidence — the gaps listed under Correctness below.
 
 - [ ] Draft assertions for the three committed evals in `evals/evals.json` —
       every `eval_metadata.json` currently has `"assertions": []`. Include one
       for the step-8 deliverables: three to five stills copied into `out/` and
       copy tailored to the destination the user named.
 - [ ] Run the missing arms. `no-ui-library` end to end is the priority: it
-      exercises `surface.py` and the `code` strategy for the first time.
+      exercises the `code` strategy for the first time.
 - [ ] Grade each run into `grading.json` (fields `text`, `passed`, `evidence`)
       and capture `timing.json` from the task notifications as runs finish.
 - [ ] Aggregate with `python -m scripts.aggregate_benchmark` and review both
@@ -78,9 +78,11 @@ cold-agent evidence — the two gaps listed under Correctness below.
       The frame-0 fix (a throwaway capture at a *different* animation time) is
       empirical, not explained, so a Chrome update could regress it silently.
       Better to fail loudly than to ship a video nobody knows drifted.
-- [ ] `surface.py` has never been executed. The `terminal` and `code` strategies
-      are written but unexercised, and every other script in this skill had a
-      bug on first run.
+- [x] `surface.py` executed for the first time (terminal strategy, two shipped
+      videos). First runs surfaced six real bugs — raw ANSI codes, the appUrl
+      gate on app-less plans, waitFor grading, frozen beat tails, fixed-size
+      frames, no loudnorm — all fixed and committed. The `code` strategy is
+      still unexercised; the eval pass above covers it.
 - [ ] No cold-agent evaluation has been done. Everything the skill has produced
       was driven by someone who had just written it, which is the worst possible
       test of whether the instructions stand alone.

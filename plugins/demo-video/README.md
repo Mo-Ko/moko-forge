@@ -16,6 +16,7 @@ Then just ask: *"make a demo video for this repo"*.
 Understands the repo and states that understanding before planning anything.
 Picks a capture strategy. Writes a plan file. Narrates. Probes every selector.
 Renders a storyboard and stops for your approval. Records, assembles, verifies.
+Output is landscape or native 9:16 vertical, chosen by the plan's viewport.
 
 The approval checkpoint is deliberate: everything before it is cheap and
 everything after it is not.
@@ -143,7 +144,8 @@ caption language rather than declaring success.
 
 ## Known gaps
 
-- The `terminal` and `code` strategies are written but have never been run.
+- The `code` strategy is written but has never been run. `terminal` has now
+  shipped real videos; its first run surfaced six bugs, all fixed.
 - No cold-agent evaluation has been done; everything it has produced so far was
   driven by whoever wrote it.
 - Variety across videos currently comes from palette and transitions only. There
