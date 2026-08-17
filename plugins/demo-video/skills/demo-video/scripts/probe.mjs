@@ -169,6 +169,11 @@ async function main() {
           await sleep(step.after ?? 400)
         } else if (step.do === 'waitFor') {
           await page.waitForSelector(step.selector, { timeout: 8000 }).catch(() => {})
+        } else if (step.do === 'select') {
+          // A <select> change can reveal fields (a POST body editor) that later
+          // selectors in the same beat depend on; skipping it probes them
+          // against the wrong state and reports false misses.
+          await page.select(step.selector, step.value).catch(() => {})
         }
       } catch {
         /* advancing is best-effort; the grade above is the output that matters */
