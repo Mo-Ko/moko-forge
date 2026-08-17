@@ -171,6 +171,17 @@ function append(el, text, cls) {
     }
     if (step.pause) await sleep(step.pause);
   }
+  // A finished terminal shows a fresh prompt with a blinking caret. It also
+  // keeps the beat alive on film: a tail of byte-identical frames reads as the
+  // video having stalled, and the caret's blink is exactly enough motion.
+  const promptCh = [...(beat.steps || [])].reverse().find(s => s.prompt !== undefined)?.prompt ?? '$';
+  const tail = document.createElement('span');
+  tail.className = 'prompt';
+  tail.textContent = promptCh + ' ';
+  panes[0].appendChild(tail);
+  const idle = document.createElement('span');
+  idle.className = 'caret';
+  panes[0].appendChild(idle);
   await sleep(300);
   document.body.dataset.state = 'done';
 })();
