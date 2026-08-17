@@ -151,7 +151,15 @@ function append(el, text, cls) {
 (async () => {
   const panes = (beat.panes || ['']).map(pane);
   await sleep(400);
-  for (const step of beat.steps || []) {
+  // Trailing pauses run after the idle caret appears, not before: a pause on a
+  // caret-less finished pane is a frozen frame, which reads as a stall.
+  const steps = [...(beat.steps || [])];
+  const trailing = [];
+  while (steps.length && steps[steps.length - 1].pause &&
+         !steps[steps.length - 1].type && !steps[steps.length - 1].output) {
+    trailing.unshift(steps.pop());
+  }
+  for (const step of steps) {
     const target = panes[step.pane || 0];
     if (step.prompt !== undefined) {
       const p = document.createElement('span');
@@ -182,6 +190,7 @@ function append(el, text, cls) {
   const idle = document.createElement('span');
   idle.className = 'caret';
   panes[0].appendChild(idle);
+  for (const t of trailing) await sleep(t.pause);
   await sleep(300);
   document.body.dataset.state = 'done';
 })();
