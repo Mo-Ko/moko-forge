@@ -37,7 +37,7 @@ from lib import Workspace, base_parser, load_plan  # noqa: E402
 DEFAULT_THEME = {
     "bg": "#0F1115", "panel": "#161A21", "line": "#252B36",
     "text": "#E6E9EF", "dim": "#8A93A3", "accent": "#7AA2F7",
-    "ok": "#9ECE6A", "err": "#F7768E", "prompt": "#7AA2F7",
+    "ok": "#9ECE6A", "err": "#F7768E", "warn": "#E0AF68", "prompt": "#7AA2F7",
 }
 
 PAGE = """<!doctype html>
@@ -46,7 +46,8 @@ PAGE = """<!doctype html>
 html,body { width:1920px; height:1080px; background:var(--bg); overflow:hidden; }
 :root {
   --bg:__BG__; --panel:__PANEL__; --line:__LINE__; --text:__TEXT__;
-  --dim:__DIM__; --accent:__ACCENT__; --ok:__OK__; --err:__ERR__; --prompt:__PROMPT__;
+  --dim:__DIM__; --accent:__ACCENT__; --ok:__OK__; --err:__ERR__; --warn:__WARN__;
+  --prompt:__PROMPT__;
 }
 body { font-family:__MONO__; color:var(--text); display:flex; align-items:center;
        justify-content:center; padding:64px; }
@@ -68,6 +69,9 @@ body { font-family:__MONO__; color:var(--text); display:flex; align-items:center
 .out { color:var(--dim); }
 .out.ok { color:var(--ok); }
 .out.err { color:var(--err); }
+.out .ok { color:var(--ok); }
+.out .err { color:var(--err); }
+.out .warn { color:var(--warn); }
 .caret { display:inline-block; width:11px; height:1.05em; background:var(--accent);
          vertical-align:-0.18em; animation:blink 1.05s steps(1) infinite; }
 @keyframes blink { 50% { opacity:0 } }
@@ -112,11 +116,36 @@ async function typeInto(el, text, cps) {
   caret.remove();
 }
 
+// Real CLI output arrives with ANSI colour codes in it. Render the common SGR
+// colours as spans and drop every other escape sequence: stripping colour
+// entirely would lose the pass/fail signal that makes CLI output legible, and
+// leaving the codes in prints literal `[32m` on screen. DOM nodes only — the
+// output is a captured program's, and must never be parsed as HTML.
+const SGR = { '31':'err', '91':'err', '32':'ok', '92':'ok', '33':'warn', '93':'warn' };
 function append(el, text, cls) {
-  const span = document.createElement('span');
-  span.className = 'out' + (cls ? ' ' + cls : '');
-  span.textContent = text.endsWith('\\n') ? text : text + '\\n';
-  el.appendChild(span);
+  const line = document.createElement('span');
+  line.className = 'out' + (cls ? ' ' + cls : '');
+  text = text.replace(/\\u001b\\[[0-9;]*[A-LN-Zln-z]/g, '');   // non-colour escapes
+  let tone = null;
+  for (const part of text.split(/(\\u001b\\[[0-9;]*m)/)) {
+    const m = part.match(/^\\u001b\\[([0-9;]*)m$/);
+    if (m) {
+      tone = null;
+      for (const code of m[1].split(';')) if (SGR[code]) tone = SGR[code];
+      continue;
+    }
+    if (!part) continue;
+    if (tone) {
+      const s = document.createElement('span');
+      s.className = tone;
+      s.textContent = part;
+      line.appendChild(s);
+    } else {
+      line.appendChild(document.createTextNode(part));
+    }
+  }
+  line.appendChild(document.createTextNode('\\n'));
+  el.appendChild(line);
 }
 
 (async () => {
