@@ -173,7 +173,9 @@ def main() -> int:
     dur = duration_of(video, ffmpeg)
     size_mb = video.stat().st_size / 1_048_576
 
-    report.check(v.get("codec_name") == "h264" and v.get("width") == 1920 and v.get("height") == 1080,
+    vp = cfg.get("viewport", {})
+    want_w, want_h = vp.get("width", 1920), vp.get("height", 1080)
+    report.check(v.get("codec_name") == "h264" and v.get("width") == want_w and v.get("height") == want_h,
                  "container", f"{v.get('codec_name')} {v.get('width')}x{v.get('height')}")
     report.check(v.get("pix_fmt") == "yuv420p", "pixel format",
                  f"{v.get('pix_fmt')} (yuvj420p shifts levels on some players)")

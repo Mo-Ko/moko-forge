@@ -290,6 +290,13 @@ def main() -> int:
     ffmpeg = find_ffmpeg()
     plan = load_plan(args.plan)
     ws = Workspace(args.workspace)
+    # The output frame is whatever the plan filmed, not a constant: a 9:16
+    # short is composed vertically, and pillarboxing it into 16:9 would undo
+    # the composition while every gate still read "1080p, fine".
+    global W, H, FPS
+    vp = plan.get("config", {}).get("viewport", {})
+    W, H = vp.get("width", 1920), vp.get("height", 1080)
+    FPS = plan.get("config", {}).get("fps", 30)
     crossfade = plan.get("config", {}).get("crossfade", 0.25)
 
     fontsdir = ws.root / "fonts"
