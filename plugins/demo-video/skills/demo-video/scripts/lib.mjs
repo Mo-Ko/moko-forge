@@ -70,15 +70,29 @@ export function resolvePuppeteer(repoRoot) {
 }
 
 
+/**
+ * Where puppeteer's `browsers install` lays a downloaded Chrome, relative to
+ * its versioned cache directory. Layout is fixed per OS/arch, not something
+ * to probe for, so this is a lookup rather than a filesystem walk.
+ */
+export function cachedChromeSubpath() {
+  if (process.platform === 'darwin') {
+    const dir = process.arch === 'arm64' ? 'chrome-mac-arm64' : 'chrome-mac-x64'
+    return [dir, 'Google Chrome for Testing.app', 'Contents', 'MacOS', 'Google Chrome for Testing']
+  }
+  if (process.platform === 'win32') return ['chrome-win64', 'chrome.exe']
+  return ['chrome-linux64', 'chrome'] // linux and anything else unrecognised
+}
+
 /** Chrome builds puppeteer has already downloaded, newest first. */
-function cachedChromes() {
-  const base = join(process.env.HOME || '', '.cache', 'puppeteer', 'chrome')
+export function cachedChromes() {
+  const base = join(process.env.HOME || process.env.USERPROFILE || '', '.cache', 'puppeteer', 'chrome')
+  const subpath = cachedChromeSubpath()
   try {
     return readdirSync(base)
       .sort()
       .reverse()
-      .map((d) => join(base, d, 'chrome-mac-arm64', 'Google Chrome for Testing.app',
-        'Contents', 'MacOS', 'Google Chrome for Testing'))
+      .map((d) => join(base, d, ...subpath))
       .filter((p) => existsSync(p))
   } catch {
     return []
