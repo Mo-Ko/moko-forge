@@ -24,7 +24,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   ensureDir, findFfmpeg, findOne, installCursor, parseArgs, requireArgs,
-  launchBrowser, runProcess, sleep,
+  launchBrowser, resolveConfig, runProcess, sleep,
 } from './lib.mjs'
 
 const args = parseArgs(process.argv.slice(2))
@@ -113,6 +113,10 @@ async function fastForward(page, beat, cfg) {
 async function main() {
   const plan = JSON.parse(await readFile(planPath, 'utf8'))
   const cfg = plan.config
+  // deviceScaleFactor is a covered config key (plan > user config > default);
+  // everything else on cfg here is capture-shape tied to this plan, not a
+  // machine-wide preference, so it stays read straight off plan.config.
+  const rcfg = resolveConfig(plan)
   const dir = await ensureDir(join(wsPath, 'storyboard'))
   const ffmpeg = findFfmpeg()
 
@@ -134,7 +138,7 @@ async function main() {
     const page = await browser.newPage()
     await page.setViewport({
       width: cfg.viewport.width, height: cfg.viewport.height,
-      deviceScaleFactor: cfg.deviceScaleFactor ?? 2,
+      deviceScaleFactor: rcfg.deviceScaleFactor,
     })
     await page.evaluateOnNewDocument(installCursor, cfg.accent || '#1B3A5C')
     if (cfg.localStorage) {
