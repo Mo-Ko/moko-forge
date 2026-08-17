@@ -70,7 +70,10 @@ async function main() {
   const cfg = plan.config
   const shots = await ensureDir(join(wsPath, 'probe'))
 
-  const reachable = await fetch(cfg.appUrl).then((r) => r.ok || r.status < 500).catch(() => false)
+  // No appUrl means there is no app to be up: terminal and code strategies
+  // film local surface pages whose gotos carry explicit file:// URLs.
+  const reachable = !cfg.appUrl ||
+    await fetch(cfg.appUrl).then((r) => r.ok || r.status < 500).catch(() => false)
   if (!reachable) {
     console.error(`error: ${cfg.appUrl} is not responding. Start the app first.`)
     process.exit(2)
