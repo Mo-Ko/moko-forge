@@ -44,7 +44,7 @@ SKILL_ROOT = Path(__file__).resolve().parent.parent
 
 # Only well-established, first-party sources. kokoro is published by the model's
 # own author; soundfile and numpy are foundational packages.
-PIP_PACKAGES = ["kokoro", "soundfile"]
+PIP_PACKAGES = ["kokoro", "soundfile", "openai-whisper", "piper-tts"]
 BREW_PACKAGES = {"ffmpeg-full": "ffmpeg-full", "espeak-ng": "espeak-ng", "woff2": "woff2"}
 
 # Distro package names for the same tools. A stock distro ffmpeg is built with
@@ -129,6 +129,13 @@ def check(venv: Path) -> dict:
     if py.exists():
         state["kokoro"] = subprocess.run(
             [str(py), "-c", "import kokoro, soundfile"], capture_output=True).returncode == 0
+    state["whisper"] = False
+    state["piper"] = False
+    if state["venv"]:
+        state["whisper"] = subprocess.run(
+            [str(py), "-c", "import whisper"], capture_output=True).returncode == 0
+        state["piper"] = subprocess.run(
+            [str(py), "-c", "import piper"], capture_output=True).returncode == 0
     return state
 
 
@@ -194,6 +201,18 @@ def report(state: dict, venv: Path) -> list[str]:
         stamp_fail("kokoro", f"local TTS not importable from {venv}")
         missing.append("kokoro")
 
+    if state["whisper"]:
+        stamp_ok("whisper", "word timings for recorded and Piper narration")
+    else:
+        stamp_fail("whisper", "word timings for recorded and Piper narration")
+        missing.append("whisper")
+
+    if state["piper"]:
+        stamp_ok("piper", "non-English narration")
+    else:
+        stamp_warn("piper", "required only for non-English narration; German voices install with `python -m piper.download_voices de_DE-thorsten-high --data-dir ~/.demo-video/piper`")
+        missing.append("piper")
+
     if state["puppeteer"]:
         stamp_ok("puppeteer", "skill-local fallback browser driver")
     else:
@@ -245,6 +264,10 @@ def install(missing: list[str], venv: Path, state: dict) -> int:
         rc = subprocess.run([str(pip), "install", *PIP_PACKAGES]).returncode
         if rc != 0:
             return rc
+        py = venv / "bin" / "python"
+        subprocess.run([str(py), "-c",
+                        "import tts_piper; tts_piper.ensure_espeak_data()"],
+                       cwd=str(SKILL_ROOT / "scripts"), check=True)
 
     if "puppeteer" in missing:
         if not have("npm"):
