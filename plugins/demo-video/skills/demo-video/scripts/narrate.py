@@ -227,6 +227,31 @@ def render_beat(pipeline, beat: dict, voice: str, ws: Workspace, ffmpeg: str,
     return duration
 
 
+def narration_source(beat: dict, cfg: dict) -> str:
+    """tts (default) or recorded; beat wins over plan/config, as everywhere."""
+    return beat.get("narrationSource") or cfg.get("narrationSource") or "tts"
+
+
+def render_beat_piper(beat: dict, voice: str, language: str, ws: Workspace,
+                      ffmpeg: str, speed: float = 1.0, piper_render=None,
+                      aligner=None, normaliser=None) -> float:
+    import tts_piper
+    from align import align_beat
+    piper_render = piper_render or tts_piper.render
+    aligner = aligner or align_beat
+    normaliser = normaliser or normalise
+
+    bid = beat["id"]
+    raw = ws.audio / f"{bid}.raw.wav"
+    final = ws.audio / f"{bid}.wav"
+    piper_render(beat["narration"], voice, raw, speed=speed)
+    normaliser(raw, final, ffmpeg)
+    raw.unlink(missing_ok=True)
+    duration = aligner(final, bid, beat["narration"], voice, language, ws, ffmpeg)
+    print(f"  {bid:16} {duration:5.2f}s  (piper, whisper-aligned)")
+    return duration
+
+
 def main() -> int:
     ap = base_parser(__doc__)
     ap.add_argument("--voice", help="override the plan's voice")
@@ -291,15 +316,43 @@ def main() -> int:
     beats = beats_of(plan, args.beat, include_optional=True)
     print(f"Narrating {len(beats)} beat(s) with {voice}:")
     total = 0.0
+    pending: list[str] = []
     for b in beats:
+        if narration_source(b, cfg) == "recorded":
+            wav = ws.audio / f"{b['id']}.wav"
+            if wav.exists() and (ws.timings / f"{b['id']}.json").exists():
+                print(f"  {b['id']:16} recorded — keeping the user's take")
+            else:
+                pending.append(b["id"])
+            continue
+
         # A beat's own voice always wins — set on the beat, not on the run,
         # because it names one line's speaker, not the whole video's.
         beat_voice = b.get("voice") or voice
-        beat_voice_chosen = bool(b.get("voice")) or run_voice_chosen
-        require_voice_installed(beat_voice, beat_voice_chosen)
-        beat_lang = cfg["langCode"] or ("b" if beat_voice.startswith("b") else "a")
-        total += render_beat(pipeline_for(beat_lang), b, beat_voice, ws, ffmpeg, speed)
+        backend = backend_for(beat_voice, cfg["language"])
+        if backend == "piper":
+            total += render_beat_piper(b, beat_voice, cfg["language"], ws,
+                                       ffmpeg, speed)
+        else:
+            # require_voice_installed is Kokoro-only: it checks a voice pack
+            # against the local Kokoro cache, which says nothing about a
+            # Piper voice's install state (tts_piper.render already refuses
+            # loudly for that). Gating on the resolved backend keeps a Piper
+            # run-level voice from being pushed through a Kokoro-shaped check.
+            beat_voice_chosen = bool(b.get("voice")) or run_voice_chosen
+            require_voice_installed(beat_voice, beat_voice_chosen)
+            beat_lang = cfg["langCode"] or ("b" if beat_voice.startswith("b") else "a")
+            total += render_beat(pipeline_for(beat_lang), b, beat_voice, ws, ffmpeg, speed)
     print(f"\nTotal narration: {total:.1f}s")
+
+    if pending:
+        print("\nRecorded narration still missing for:")
+        record_voice = Path(__file__).resolve().with_name("record_voice.py")
+        for bid in pending:
+            print(f"  {sys.executable} {record_voice} "
+                  f"--plan {args.plan} --workspace {args.workspace} --beat {bid}")
+        return 2
+
     return 0
 
 

@@ -35,11 +35,15 @@ REQUIRED_FILTERS = ("subtitles", "zoompan", "xfade", "loudnorm")
 # numeric default here would silently pin every cut to one duration. `langCode`
 # is similarly None — narrate.py derives it from the voice when unset. `language`
 # is the human-facing setting (en, de, etc.), while `langCode` stays the Kokoro-internal a/b knob.
+# `narrationSource` ("tts" or "recorded") follows the same beat > plan config >
+# user config > default precedence as everything else here; narrate.py reads
+# it per beat via narration_source(), falling back to this resolved value.
 # Identity (name, site) is deliberately absent: it is asked per run, not configured.
 CONFIG_DEFAULTS: dict = {
     "voice": "bm_george",
     "langCode": None,
     "language": "en",
+    "narrationSource": "tts",
     "speed": 1.0,
     "captionStyle": {},
     "crossfade": None,
