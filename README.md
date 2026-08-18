@@ -1,6 +1,11 @@
-# moko-forge
+# moko-forge — Claude Code plugin marketplace
 
-Claude Code plugins by Mohsin Kokab ([kokab.dev](https://kokab.dev)).
+**moko-forge** is a [Claude Code](https://claude.com/claude-code) plugin
+marketplace by Mohsin Kokab ([kokab.dev](https://kokab.dev)). It currently
+ships **demo-video**: an AI agent skill that turns any local code repository
+into a narrated, captioned demo video (MP4) — entirely on your machine, with
+free local text-to-speech (Kokoro-82M), Puppeteer screen recording, and ffmpeg
+assembly. No API keys, no cloud uploads, no paid tiers.
 
 This repository is a **plugin marketplace**: `.claude-plugin/marketplace.json`
 lists what it offers, and each plugin lives under `plugins/`.
@@ -100,6 +105,20 @@ Python environment for the TTS. `scripts/setup_check.py` reports what is missing
 and installs it only with consent.
 
 See `plugins/demo-video/skills/demo-video/SKILL.md`.
+
+## Contributing
+
+After cloning, wire up the repository's leak-guard hooks once (git does not
+sync hook configuration):
+
+```
+git config core.hooksPath .githooks
+```
+
+The hooks run [gitleaks](https://github.com/gitleaks/gitleaks) plus
+machine-derived personal-data checks before every commit and push; CI re-scans
+on every push as the last net. See `.gitleaks.toml` and
+`scripts/leak-guard.sh`.
 
 ## Dependency licences
 
