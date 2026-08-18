@@ -42,7 +42,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib import (  # noqa: E402
     Workspace, base_parser, beats_of, find_ffmpeg, load_plan, load_user_config,
-    resolve_config, run,
+    require_plan_workspace, resolve_config, run,
 )
 
 SAMPLE_RATE = 24_000
@@ -116,19 +116,56 @@ def installed_voices() -> list[str]:
     return sorted(p.stem for p in d.glob("*.pt")) if d else []
 
 
+def catalog_lines(catalog: list[str], language: str | None,
+                  compat=None) -> list[str]:
+    """Format installable Piper voices for display, filtered by language.
+
+    A pure formatter: catalog is any list of voice names (fetched or
+    canned in a test), compat defaults to tts_piper.compat_problems but is
+    swappable so tests never need a real machine check.
+    """
+    import tts_piper
+    compat = compat or tts_piper.compat_problems
+    lines = []
+    for voice in catalog:
+        if language and not voice.startswith(f"{language}_"):
+            continue
+        problems = compat(voice)
+        verdict = "ok" if not problems else "; ".join(problems)
+        lines.append(f"  {voice:32} {tts_piper.quality_of(voice):7} {verdict}")
+    return lines
+
+
+def fetch_piper_catalog() -> list[str]:
+    """The installable voice list, via piper's own downloader (network)."""
+    import subprocess
+    proc = subprocess.run([sys.executable, "-m", "piper.download_voices"],
+                          capture_output=True, text=True)
+    return [l.strip() for l in proc.stdout.splitlines() if l.strip()]
+
+
 def print_voices() -> None:
     voices = installed_voices()
     if not voices:
         print("No voices installed yet. If kokoro is not set up, run setup_check.py "
               "first. Otherwise just render — an unconfigured run uses the built-in "
               "default voice, and Kokoro fetches it on first use.")
-        return
-    groups: dict[str, list[str]] = {}
-    for v in voices:
-        groups.setdefault(v[:2], []).append(v)
-    print(f"{len(voices)} voice(s) installed:")
-    for prefix in sorted(groups):
-        print(f"  {prefix}  {', '.join(groups[prefix])}")
+    else:
+        groups: dict[str, list[str]] = {}
+        for v in voices:
+            groups.setdefault(v[:2], []).append(v)
+        print(f"{len(voices)} voice(s) installed:")
+        for prefix in sorted(groups):
+            print(f"  {prefix}  {', '.join(groups[prefix])}")
+
+    import tts_piper
+    if tts_piper.MODELS_DIR.exists():
+        piper_voices = sorted(p.stem for p in tts_piper.MODELS_DIR.glob("*.onnx"))
+        print("piper (installed):")
+        if piper_voices:
+            print(f"  {', '.join(piper_voices)}")
+        else:
+            print("  (none)")
 
 
 def require_voice_installed(voice: str, chosen: bool) -> None:
@@ -262,12 +299,41 @@ def main() -> int:
                     help="render one line in each candidate voice and stop")
     ap.add_argument("--voices", action="store_true",
                     help="list every voice the installed Kokoro exposes, then stop")
+    ap.add_argument("--voices-available", action="store_true",
+                    help="fetch and list the full installable Piper catalog (network), then stop")
+    ap.add_argument("--language", help="filter --voices-available to one language code (e.g. de)")
+    ap.add_argument("--install-voice", metavar="NAME",
+                    help="download one Piper voice after a compat check, then stop")
     args = ap.parse_args()
 
     if args.voices:
         print_voices()
         return 0
 
+    if args.voices_available:
+        print("Fetching the Piper voice catalog (network)…")
+        for line in catalog_lines(fetch_piper_catalog(), args.language):
+            print(line)
+        return 0
+
+    if args.install_voice:
+        import tts_piper
+        problems = tts_piper.compat_problems(args.install_voice)
+        for w in tts_piper.compat_warnings(args.install_voice):
+            print(f"warning: {w}")
+        if problems:
+            for p in problems:
+                print(f"error: {p}")
+            return 2
+        import subprocess
+        subprocess.run([sys.executable, "-m", "piper.download_voices",
+                        args.install_voice, "--data-dir",
+                        str(tts_piper.MODELS_DIR)], check=True)
+        tts_piper.ensure_espeak_data()
+        print(f"installed {args.install_voice} → {tts_piper.MODELS_DIR}")
+        return 0
+
+    require_plan_workspace(args)
     ffmpeg = find_ffmpeg()
     plan = load_plan(args.plan)
     ws = Workspace(args.workspace)

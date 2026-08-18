@@ -49,7 +49,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib import (  # noqa: E402
     Workspace, base_parser, duration_of, ffprobe_for, find_ffmpeg, load_plan,
-    resolve_config, stamp_fail, stamp_ok, stamp_skip, stamp_warn,
+    require_plan_workspace, resolve_config, stamp_fail, stamp_ok, stamp_skip, stamp_warn,
 )
 
 # Vocabulary that reads as machine-drafted to a technical audience, per
@@ -230,6 +230,7 @@ def main() -> int:
     ap.add_argument("--strict", action="store_true",
                     help="treat dead air and language tells as failures too")
     args = ap.parse_args()
+    require_plan_workspace(args)
 
     ffmpeg = find_ffmpeg()
     ffprobe = ffprobe_for(ffmpeg)

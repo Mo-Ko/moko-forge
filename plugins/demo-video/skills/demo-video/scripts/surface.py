@@ -32,7 +32,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lib import Workspace, base_parser, load_plan  # noqa: E402
+from lib import Workspace, base_parser, load_plan, require_plan_workspace  # noqa: E402
 
 DEFAULT_THEME = {
     "bg": "#0F1115", "panel": "#161A21", "line": "#252B36",
@@ -234,6 +234,7 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true",
                     help="do not execute commands; use `output` already in the plan")
     args = ap.parse_args()
+    require_plan_workspace(args)
 
     plan = load_plan(args.plan)
     ws = Workspace(args.workspace)

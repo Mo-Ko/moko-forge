@@ -213,11 +213,33 @@ def beats_of(plan: dict, only: str | None = None, include_optional: bool = False
 
 
 def base_parser(description: str) -> argparse.ArgumentParser:
+    """--plan/--workspace are optional here so a handful of standalone flags
+    (narrate.py's --voices/--voices-available/--install-voice,
+    record_voice.py's --list-devices) can run without either. Every stage
+    that actually needs them must call require_plan_workspace(args) itself
+    before touching args.plan or args.workspace — see that function.
+    """
     ap = argparse.ArgumentParser(description=description)
-    ap.add_argument("--plan", required=True, type=Path, help="path to demo.json")
-    ap.add_argument("--workspace", required=True, type=Path, help="where outputs are written")
+    ap.add_argument("--plan", type=Path, help="path to demo.json")
+    ap.add_argument("--workspace", type=Path, help="where outputs are written")
     ap.add_argument("--beat", help="restrict to a single beat id")
     return ap
+
+
+def require_plan_workspace(args: argparse.Namespace) -> None:
+    """Fail with one clear line when --plan/--workspace are missing.
+
+    base_parser() stopped marking these required=True so a few flags could
+    run standalone (see its docstring). Every other code path still needs
+    both, and must call this before load_plan(args.plan) or
+    Workspace(args.workspace) — otherwise a missing flag surfaces as a
+    confusing TypeError/AttributeError deep inside those instead of here.
+    """
+    missing = [name for name, value in
+               (("--plan", args.plan), ("--workspace", args.workspace))
+               if value is None]
+    if missing:
+        sys.exit(f"error: {' and '.join(missing)} required for this command")
 
 
 def stamp_ok(label: str, detail: str = "") -> None:

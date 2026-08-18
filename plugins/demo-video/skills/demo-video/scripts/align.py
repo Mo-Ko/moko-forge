@@ -13,7 +13,7 @@ import json
 import wave
 from pathlib import Path
 
-from lib import Workspace, base_parser, load_plan, resolve_config
+from lib import Workspace, base_parser, load_plan, require_plan_workspace, resolve_config
 
 
 def _wav_duration(path: Path) -> float:
@@ -61,9 +61,15 @@ def align_beat(wav: Path, beat_id: str, narration: str, voice: str,
 
 
 def main() -> int:
+    # base_parser() already adds --beat (optional, shared with every other
+    # stage); align.py is the one stage where a beat is not optional, so
+    # that is enforced explicitly below rather than re-adding the flag
+    # (add_argument would conflict on the duplicate option string).
     ap = base_parser(__doc__)
-    ap.add_argument("--beat", required=True)
     args = ap.parse_args()
+    if not args.beat:
+        raise SystemExit("error: --beat is required")
+    require_plan_workspace(args)
     plan = load_plan(args.plan)
     ws = Workspace(args.workspace)
     cfg = resolve_config(plan)

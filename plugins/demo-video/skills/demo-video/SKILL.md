@@ -196,6 +196,14 @@ voices undercut a technical demo. `narrate.py --voices` lists every voice
 actually installed, grouped by prefix (`bm_*` British, `am_*` American, and so
 on).
 
+The user may pick any voice, not just the defaults. `narrate.py
+--voices-available --language de` lists the full installable catalog with a
+per-voice machine-compatibility verdict (platform, ONNX runtime, disk) and
+quality tier. Never agree to install a voice before running that check and
+showing the verdict; a blocked voice is refused with its reason, and a
+low-quality tier gets a spoken warning before consent. Install with
+`narrate.py --install-voice <name>` only after the user confirms.
+
 Machine-wide defaults — the voice you always reach for, its speed, caption
 style, crossfade length, fps, target loudness, whether to always render a
 social crop — belong in `~/.config/demo-video/config.json` (respects

@@ -11,7 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from lib import Workspace, base_parser, load_plan, resolve_config, find_ffmpeg
+from lib import Workspace, base_parser, load_plan, require_plan_workspace, resolve_config, find_ffmpeg
 from narrate import normalise
 from align import align_beat
 
@@ -53,8 +53,9 @@ def ingest(src: Path, beat: dict, language: str, ws: Workspace, ffmpeg: str,
 
 
 def main() -> int:
+    # base_parser() already adds --beat; no need to redefine it here (doing
+    # so conflicts on the duplicate option string).
     ap = base_parser(__doc__)
-    ap.add_argument("--beat")
     ap.add_argument("--from-file", type=Path)
     ap.add_argument("--device", default="0",
                     help="avfoundation audio device index (see --list-devices)")
@@ -66,6 +67,7 @@ def main() -> int:
         return 0
     if not args.beat:
         raise SystemExit("error: --beat is required (or --list-devices)")
+    require_plan_workspace(args)
     plan = load_plan(args.plan)
     ws = Workspace(args.workspace)
     cfg = resolve_config(plan)
