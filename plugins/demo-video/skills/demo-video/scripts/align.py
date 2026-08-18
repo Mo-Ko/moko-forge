@@ -13,10 +13,12 @@ import json
 import wave
 from pathlib import Path
 
-from lib import Workspace, base_parser, load_plan, resolve_config, find_ffmpeg
+from lib import Workspace, base_parser, load_plan, resolve_config
 
 
 def _wav_duration(path: Path) -> float:
+    # Every input is the pipeline's own normalised PCM WAV; using wave module
+    # avoids re-introducing an ffmpeg dependency this stage doesn't need.
     with wave.open(str(path), "r") as w:
         return w.getnframes() / w.getframerate()
 
@@ -34,17 +36,22 @@ def _whisper_transcribe(wav_path: str, language: str) -> list[dict]:
 
 def align_beat(wav: Path, beat_id: str, narration: str, voice: str,
                language: str, ws: Workspace, ffmpeg, transcribe=None) -> float:
+    """Transcribe WAV and write standard timing JSON.
+
+    Args:
+        ffmpeg: accepted for signature uniformity with other stages; unused.
+    """
     transcribe = transcribe or _whisper_transcribe
     duration = _wav_duration(wav)
     words = transcribe(str(wav), language)
-    if not words:
-        raise SystemExit(f"error: whisper heard no words in {wav} — wrong "
-                         f"device, silent take, or wrong language "
-                         f"('{language}')?")
     tokens = [{"text": w["word"].strip(),
                "start": round(float(w["start"]), 3),
                "end": round(float(w["end"]), 3)}
               for w in words if w["word"].strip()]
+    if not tokens:
+        raise SystemExit(f"error: whisper heard no words in {wav} — wrong "
+                         f"device, silent take, or wrong language "
+                         f"('{language}')?")
     (ws.timings / f"{beat_id}.json").write_text(json.dumps({
         "id": beat_id, "voice": voice, "speed": 1.0,
         "duration": round(duration, 3), "narration": narration,
@@ -65,7 +72,7 @@ def main() -> int:
     if not wav.exists():
         raise SystemExit(f"error: {wav} does not exist — record or render it first")
     dur = align_beat(wav, args.beat, beat["narration"], cfg["voice"],
-                     cfg["language"], ws, find_ffmpeg())
+                     cfg["language"], ws, ffmpeg=None)
     print(f"  {args.beat:16} {dur:5.2f}s aligned")
     return 0
 

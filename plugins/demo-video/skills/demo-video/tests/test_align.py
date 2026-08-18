@@ -46,3 +46,13 @@ def test_align_refuses_empty_transcript(tmp_path):
     with pytest.raises(SystemExit):
         align.align_beat(wav, "b2", "Guten Tag", "v", "de", ws,
                          ffmpeg=None, transcribe=lambda p, l: [])
+
+
+def test_align_refuses_whitespace_only_transcript(tmp_path):
+    import pytest
+    ws = lib.Workspace(tmp_path)
+    wav = ws.audio / "b3.wav"
+    _silent_wav(wav)
+    with pytest.raises(SystemExit):
+        align.align_beat(wav, "b3", "Guten Tag", "v", "de", ws,
+                         ffmpeg=None, transcribe=lambda p, l: [{"word": "  ", "start": 0.1, "end": 0.2}])
