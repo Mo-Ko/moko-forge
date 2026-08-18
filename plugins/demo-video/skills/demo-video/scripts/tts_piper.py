@@ -63,3 +63,54 @@ def render(text: str, voice: str, dest: Path, speed: float = 1.0,
     if not dest.exists() or dest.stat().st_size == 0:
         raise SystemExit(f"error: piper produced no audio for {voice}")
     return dest
+
+
+# Rough on-disk size per quality tier (model + config), padded generously.
+SIZE_BYTES = {"x_low": 25 * 2**20, "low": 65 * 2**20,
+              "medium": 65 * 2**20, "high": 120 * 2**20}
+
+
+def quality_of(voice: str) -> str:
+    return voice.rsplit("-", 1)[-1]
+
+
+def compat_problems(voice: str, models_dir=None, platform=None,
+                    importer=None, disk_free=None) -> list[str]:
+    """Blockers that make this voice a bad promise on this machine.
+
+    Checked BEFORE agreeing to install anything: saying yes and failing
+    halfway through a download is worse than a clear no with a reason.
+    """
+    import importlib
+    import shutil as _shutil
+    import sys as _sys
+    platform = platform or _sys.platform
+    importer = importer or importlib.import_module
+    disk_free = disk_free or (lambda p: _shutil.disk_usage(p).free)
+    target = Path(models_dir) if models_dir else MODELS_DIR
+
+    problems = []
+    if platform not in ("darwin", "linux"):
+        problems.append(f"platform '{platform}' is unsupported — this "
+                        f"pipeline runs on macOS and Linux (Windows port "
+                        f"is an explicit non-goal)")
+    try:
+        importer("onnxruntime")
+    except ImportError:
+        problems.append("onnxruntime is not importable — install piper-tts "
+                        "into the toolchain venv (setup_check.py --install)")
+    target.mkdir(parents=True, exist_ok=True)
+    need = SIZE_BYTES.get(quality_of(voice), SIZE_BYTES["high"]) * 2
+    free = disk_free(target)
+    if free < need:
+        problems.append(f"not enough disk for {voice}: needs ~{need // 2**20} MB "
+                        f"headroom, {free // 2**20} MB free at {target}")
+    return problems
+
+
+def compat_warnings(voice: str) -> list[str]:
+    if quality_of(voice) in ("x_low", "low"):
+        return [f"{voice} is a {quality_of(voice)}-quality model — it will "
+                f"sound noticeably synthetic in a narrated demo; prefer a "
+                f"'high' or 'medium' voice when one exists for the language"]
+    return []
