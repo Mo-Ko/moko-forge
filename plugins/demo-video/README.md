@@ -41,9 +41,11 @@ is genuinely workable.
 
 | | |
 |---|---|
-| Python environment (kokoro, torch, soundfile) | 1.0 GB |
+| Python environment (kokoro, torch, soundfile, whisper, piper) | 1.2 GB |
 | Chrome for Testing | 551 MB |
 | Kokoro weights + spaCy model, downloaded on first run | 653 MB |
+| Whisper `small` model, downloaded on first German or recorded run | 461 MB |
+| A Piper voice (only if you narrate in German) | ~110 MB |
 | `ffmpeg-full` | 57 MB |
 
 ## Platform support
@@ -87,8 +89,8 @@ python3 scripts/setup_check.py --install  # install what is missing
 **Installs with `--install`, after you have seen the list:**
 
 - `ffmpeg-full`, `espeak-ng`, `woff2` from **Homebrew core**
-- `kokoro` and `soundfile` from **PyPI**, into an isolated environment at
-  `~/.demo-video/venv`
+- `kokoro`, `soundfile`, `openai-whisper` and `piper-tts` from **PyPI**, into an
+  isolated environment at `~/.demo-video/venv`
 
 Nothing goes into the project being filmed, and nothing is installed globally
 into your Python. Everything comes from Homebrew core or first-party PyPI; there
@@ -118,6 +120,20 @@ resolves the full path explicitly.
   read access to.
 - **Starts servers only with permission**, and stops only what it started. A dev
   server you were already running is left alone.
+
+## Voices and languages
+
+- **English** narrates with Kokoro (default `bm_george`); **German** with a
+  Piper voice — set `language: "de"` and `voice: "de_DE-thorsten-high"` in the
+  plan or `~/.config/demo-video/config.json`. Wrong pairings refuse loudly;
+  nothing ever falls back to English silently.
+- **Narrate it yourself.** Mark beats `narrationSource: "recorded"` and
+  `record_voice.py` captures your microphone (or takes a WAV via
+  `--from-file`). Captions still get word timings, via local whisper.
+- **Pick any voice.** `narrate.py --voices` lists what is installed;
+  `--voices-available --language de` lists the whole Piper catalog with a
+  per-voice compatibility verdict; `--install-voice <name>` installs it only
+  after that check passes, warning first if the tier will sound synthetic.
 
 ## Design that adapts to the project
 
@@ -152,5 +168,8 @@ caption language rather than declaring success.
   driven by whoever wrote it.
 - Variety across videos currently comes from palette and transitions only. There
   is one card layout, so two demos still share a composition.
+- German is the only non-English language wired end to end; other Piper
+  languages need only a voice entry and a `verify.py` tell list.
 
-See `../../TODO.md` at the repository root.
+Open work is tracked in the
+[repository issues](https://github.com/Mo-Ko/moko-forge/issues).
