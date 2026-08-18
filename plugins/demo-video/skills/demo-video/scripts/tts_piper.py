@@ -9,7 +9,6 @@ piper-tts 1.7.0 wheel bug: it looks for espeak-ng data (phontab, ...) in
 ensure_espeak_data() symlinks the data where the wheel looks; render() calls
 it before loading a voice. Re-check when upgrading piper-tts.
 """
-import sys
 import sysconfig
 import wave
 from pathlib import Path
@@ -21,16 +20,24 @@ def model_path(voice: str, models_dir: Path | None = None) -> Path:
     return (models_dir or MODELS_DIR) / f"{voice}.onnx"
 
 
-def ensure_espeak_data() -> None:
-    site = Path(sysconfig.get_paths()["purelib"])
-    data = site / "piper" / "espeak-ng-data"
-    target_dir = site.parent  # <venv>/lib/pythonX.Y — where the wheel looks
+def ensure_espeak_data(site_dir: Path | None = None) -> None:
+    if site_dir is None:
+        site_dir = Path(sysconfig.get_paths()["purelib"])
+    data = site_dir / "piper" / "espeak-ng-data"
+    target_dir = site_dir.parent  # <venv>/lib/pythonX.Y — where the wheel looks
     if not data.is_dir():
         return
     for entry in data.iterdir():
         link = target_dir / entry.name
+        # Handle dangling symlinks: unlink and re-create
+        if link.is_symlink() and not link.exists():
+            link.unlink()
+        # Only create if it doesn't exist; catch race condition
         if not link.exists():
-            link.symlink_to(entry)
+            try:
+                link.symlink_to(entry)
+            except FileExistsError:
+                pass  # Concurrent create, no-op
 
 
 def render(text: str, voice: str, dest: Path, speed: float = 1.0,
