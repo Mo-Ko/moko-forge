@@ -265,9 +265,14 @@ def install(missing: list[str], venv: Path, state: dict) -> int:
         if rc != 0:
             return rc
         py = venv / "bin" / "python"
-        subprocess.run([str(py), "-c",
-                        "import tts_piper; tts_piper.ensure_espeak_data()"],
-                       cwd=str(SKILL_ROOT / "scripts"), check=True)
+        try:
+            subprocess.run([str(py), "-c",
+                            "import tts_piper; tts_piper.ensure_espeak_data()"],
+                           cwd=str(SKILL_ROOT / "scripts"), check=True)
+        except subprocess.CalledProcessError:
+            stamp_warn("espeak-ng-data",
+                      f"symlink step failed — run manually: {py} -c "
+                      f"\"import tts_piper; tts_piper.ensure_espeak_data()\"")
 
     if "puppeteer" in missing:
         if not have("npm"):
@@ -332,7 +337,7 @@ def main() -> int:
             for m in missing:
                 if m in pkg_map:
                     print(f"  sudo {install_word} install {pkg_map[m]}")
-        if "kokoro" in missing:
+        if any(m in missing for m in ("kokoro", "whisper", "piper")):
             print(f"  python3 -m venv {args.venv} && {args.venv}/bin/pip install {' '.join(PIP_PACKAGES)}")
         return 1
 

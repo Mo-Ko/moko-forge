@@ -35,6 +35,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
 import sys
 from pathlib import Path
@@ -337,9 +338,13 @@ def main() -> int:
                 print(f"error: {p}")
             return 2
         import subprocess
-        subprocess.run([sys.executable, "-m", "piper.download_voices",
-                        args.install_voice, "--data-dir",
-                        str(tts_piper.MODELS_DIR)], check=True)
+        try:
+            subprocess.run([sys.executable, "-m", "piper.download_voices",
+                            args.install_voice, "--data-dir",
+                            str(tts_piper.MODELS_DIR)], check=True)
+        except subprocess.CalledProcessError:
+            raise SystemExit(
+                f"error: failed to download voice {args.install_voice!r} (network?)")
         tts_piper.ensure_espeak_data()
         print(f"installed {args.install_voice} → {tts_piper.MODELS_DIR}")
         return 0
@@ -397,8 +402,11 @@ def main() -> int:
     for b in beats:
         if narration_source(b, cfg) == "recorded":
             wav = ws.audio / f"{b['id']}.wav"
-            if wav.exists() and (ws.timings / f"{b['id']}.json").exists():
-                print(f"  {b['id']:16} recorded — keeping the user's take")
+            timing = ws.timings / f"{b['id']}.json"
+            if wav.exists() and timing.exists():
+                duration = json.loads(timing.read_text())["duration"]
+                total += duration
+                print(f"  {b['id']:16} {duration:5.2f}s  recorded — keeping the user's take")
             else:
                 pending.append(b["id"])
             continue
@@ -426,8 +434,11 @@ def main() -> int:
         print("\nRecorded narration still missing for:")
         record_voice = Path(__file__).resolve().with_name("record_voice.py")
         for bid in pending:
-            print(f"  {sys.executable} {record_voice} "
-                  f"--plan {args.plan} --workspace {args.workspace} --beat {bid}")
+            print("  " + " ".join(shlex.quote(str(part)) for part in (
+                sys.executable, record_voice,
+                "--plan", args.plan, "--workspace", args.workspace,
+                "--beat", bid,
+            )))
         return 2
 
     return 0

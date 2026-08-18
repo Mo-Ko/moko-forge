@@ -13,7 +13,9 @@ import json
 import wave
 from pathlib import Path
 
-from lib import Workspace, base_parser, load_plan, require_plan_workspace, resolve_config
+from lib import (
+    Workspace, base_parser, beats_of, load_plan, require_plan_workspace, resolve_config,
+)
 
 
 def _wav_duration(path: Path) -> float:
@@ -73,7 +75,7 @@ def main() -> int:
     plan = load_plan(args.plan)
     ws = Workspace(args.workspace)
     cfg = resolve_config(plan)
-    beat = next(b for b in plan["beats"] if b["id"] == args.beat)
+    beat = beats_of(plan, args.beat)[0]
     wav = ws.audio / f"{args.beat}.wav"
     if not wav.exists():
         raise SystemExit(f"error: {wav} does not exist — record or render it first")
