@@ -33,11 +33,13 @@ REQUIRED_FILTERS = ("subtitles", "zoompan", "xfade", "loudnorm")
 # set. `crossfade` defaults to None rather than a number: unset means each
 # transition picks its own length (see build.py's TRANSITION_SECONDS), and a
 # numeric default here would silently pin every cut to one duration. `langCode`
-# is similarly None — narrate.py derives it from the voice when unset. Identity
-# (name, site) is deliberately absent: it is asked per run, not configured.
+# is similarly None — narrate.py derives it from the voice when unset. `language`
+# is the human-facing setting (en, de, etc.), while `langCode` stays the Kokoro-internal a/b knob.
+# Identity (name, site) is deliberately absent: it is asked per run, not configured.
 CONFIG_DEFAULTS: dict = {
     "voice": "bm_george",
     "langCode": None,
+    "language": "en",
     "speed": 1.0,
     "captionStyle": {},
     "crossfade": None,
