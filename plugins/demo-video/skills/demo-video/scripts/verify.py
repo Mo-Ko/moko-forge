@@ -171,9 +171,10 @@ def beat_timing_source(ws: Workspace, beat_id: str) -> str | None:
     if not path.exists():
         return None
     try:
-        return json.loads(path.read_text()).get("source")
+        data = json.loads(path.read_text())
     except json.JSONDecodeError:
         return None
+    return data.get("source") if isinstance(data, dict) else None
 
 
 def faststart(video: Path, ffprobe: str) -> bool:
@@ -299,7 +300,8 @@ def main() -> int:
 
     language = cfg["language"]
     if not tells_known(language):
-        stamp_warn("language", f"no tell list for '{language}' — scan skipped")
+        report.check(False, "language",
+                     f"no tell list for '{language}' — scan skipped", fatal=False)
     else:
         hits = scan_language(texts, language)
         report.check(not hits, "language",
