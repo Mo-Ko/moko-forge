@@ -137,11 +137,22 @@ def catalog_lines(catalog: list[str], language: str | None,
 
 
 def fetch_piper_catalog() -> list[str]:
-    """The installable voice list, via piper's own downloader (network)."""
+    """The installable voice list, via piper's own downloader (network).
+
+    A failed fetch (bad network, piper not installed, upstream change) must
+    not read as "the catalog is empty" — that is a silent pass that would
+    let an install decision proceed on no information. Fail loudly instead,
+    with whatever piper printed to stderr.
+    """
     import subprocess
     proc = subprocess.run([sys.executable, "-m", "piper.download_voices"],
                           capture_output=True, text=True)
-    return [l.strip() for l in proc.stdout.splitlines() if l.strip()]
+    catalog = [l.strip() for l in proc.stdout.splitlines() if l.strip()]
+    if proc.returncode != 0 or not catalog:
+        raise SystemExit(
+            "error: could not fetch the Piper voice catalog (network?):\n"
+            f"{proc.stderr}")
+    return catalog
 
 
 def print_voices() -> None:

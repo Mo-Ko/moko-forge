@@ -216,10 +216,11 @@ refuses with a non-zero exit naming the voice and `--voices`, rather than
 letting Kokoro silently fetch whatever it can reach.
 
 Non-English narration uses Piper rather than Kokoro: pick a Piper voice
-(`de_DE-*` for German), installed once with `python -m piper.download_voices
-<voice> --data-dir ~/.demo-video/piper`. A Kokoro voice with a non-English
-`language`, an uninstalled Piper model, or a voice/language mismatch refuses
-with a non-zero exit — never a silent fallback to English. Piper output and
+(`de_DE-*` for German), installed once with `narrate.py --install-voice
+<voice>` (which checks machine compatibility first; it wraps `python -m
+piper.download_voices`). A Kokoro voice with a non-English `language`, an
+uninstalled Piper model, or a voice/language mismatch refuses with a
+non-zero exit — never a silent fallback to English. Piper output and
 recorded narration get word timings from `align.py` (local whisper); the
 language is passed from config, never auto-detected.
 
