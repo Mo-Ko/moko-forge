@@ -4,8 +4,9 @@
 marketplace by Mohsin Kokab ([kokab.dev](https://kokab.dev)). It currently
 ships **demo-video**: an AI agent skill that turns any local code repository
 into a narrated, captioned demo video (MP4) — entirely on your machine, with
-free local text-to-speech (Kokoro-82M), Puppeteer screen recording, and ffmpeg
-assembly. No API keys, no cloud uploads, no paid tiers.
+free local text-to-speech (Kokoro-82M for English, Piper for German — or your
+own recorded voice), Puppeteer screen recording, and ffmpeg assembly. No API
+keys, no cloud uploads, no paid tiers.
 
 This repository is a **plugin marketplace**: `.claude-plugin/marketplace.json`
 lists what it offers, and each plugin lives under `plugins/`.
@@ -82,6 +83,13 @@ The whole pipeline is local and free. Narration comes from Kokoro-82M running on
 device, which matters for a reason beyond cost: its per-token timings map onto
 *your* script's graphemes, so `POST /posts` stays `POST /posts` in the captions
 rather than being expanded into words that appear nowhere in what you wrote.
+
+Narration is not English-only and not synthetic-only: set `language: "de"` and
+it renders through a Piper voice instead, or say you want to narrate yourself
+and it records your microphone per beat — either way local whisper alignment
+keeps the word-level captions. Any Piper catalog voice can be installed on
+demand, behind a machine-compatibility check that refuses or warns before
+downloading anything.
 
 What it does, in order: understands the repo and says so, picks a capture
 strategy, writes a plan file, narrates, probes every selector, renders a

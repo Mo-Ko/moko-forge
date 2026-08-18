@@ -23,8 +23,11 @@ The checks, and why each is here:
                   sensitivity so that small motion (a drifting cursor) counts as
                   alive, and only genuinely frozen frames are reported.
   language        em dashes and the vocabulary that reads as machine-drafted, in
-                  every caption the viewer will see. Cheap to check, and the
-                  kind of thing nobody notices until someone does.
+                  every caption the viewer will see, scanned against the plan's
+                  configured language. Beats recorded in the user's own voice
+                  are exempt; an unrecognised language warns instead of
+                  scanning silently. Cheap to check, and the kind of thing
+                  nobody notices until someone does.
   card determinism  when cards.mjs recorded cards/hashes.json, re-hashes those
                   frame files on disk and compares. Catches a Chrome update
                   that silently regresses the frame-0 capture workaround
@@ -46,27 +49,41 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib import (  # noqa: E402
     Workspace, base_parser, duration_of, ffprobe_for, find_ffmpeg, load_plan,
-    resolve_config, stamp_fail, stamp_ok, stamp_skip, stamp_warn,
+    require_plan_workspace, resolve_config, stamp_fail, stamp_ok, stamp_skip, stamp_warn,
 )
 
-# Words and punctuation that read as machine-drafted to a technical audience.
-# The em dash is the loudest single tell; the rest is vocabulary that shows up
-# far more in generated prose than in how people actually describe their work.
-TELLS = {
-    "—": "em dash",
-    "–": "en dash",
-    "delve": "'delve'",
-    "seamless": "'seamless'",
-    "leverage": "'leverage'",
-    "robust": "'robust'",
-    "elevate": "'elevate'",
-    "unlock": "'unlock'",
-    "harness": "'harness'",
-    "testament": "'testament'",
-    "not just": "'not just X, but Y'",
-    "in today's": "'in today's ...'",
-    "dive into": "'dive into'",
+# Vocabulary that reads as machine-drafted to a technical audience, per
+# narration language. Keyed by the same `language` config value narrate.py
+# already resolves (see lib.CONFIG_DEFAULTS), so a scan in an unknown
+# language returns no hits rather than false-flagging on English tells —
+# tells_known() lets the caller decide whether that silence is meaningful.
+TELLS: dict[str, list[str]] = {
+    "en": [
+        "delve", "seamless", "leverage", "robust", "elevate", "unlock",
+        "harness", "testament", "in today's", "dive into",
+    ],
+    "de": [
+        "nahtlos", "revolutionär", "entfesseln", "eintauchen",
+        "leistungsstark", "bahnbrechend", "meistern",
+    ],
 }
+
+# Punctuation tells that read as machine-drafted regardless of language.
+# The em dash is the loudest single tell of the whole scan.
+DASH_TELLS = {"—": "em dash", "–": "en dash"}
+
+# The "not just X, but Y" cadence, and its idiomatic equivalent per language.
+# German needs both halves present — "nicht nur" alone is common, ordinary
+# German and would false-flag on its own.
+CONTRAST_PHRASE: dict[str, tuple[tuple[str, ...], str]] = {
+    "en": (("not just",), "'not just X, but Y'"),
+    "de": (("nicht nur", "sondern auch"), "'nicht nur ... sondern auch'"),
+}
+
+
+def tells_known(language: str) -> bool:
+    return language in TELLS
+
 
 DEAD_AIR_LIMIT = 1.6      # seconds; a reading hold is fine, a stall is not
 FREEZE_SENSITIVITY = "-80dB"
@@ -126,14 +143,38 @@ def freeze_spans(video: Path, ffmpeg: str) -> list[tuple[float, float]]:
     return spans
 
 
-def scan_language(texts: dict[str, str]) -> list[str]:
+def scan_language(texts: dict[str, str], language: str = "en") -> list[str]:
+    words = TELLS.get(language, [])
+    phrase_parts, phrase_label = CONTRAST_PHRASE.get(language, ((), ""))
     hits = []
     for where, text in texts.items():
         low = text.lower()
-        for token, label in TELLS.items():
-            if token in text or token in low:
+        for char, label in DASH_TELLS.items():
+            if char in text:
                 hits.append(f"{where}: {label}")
+        for token in words:
+            if token in low:
+                hits.append(f"{where}: '{token}'")
+        if phrase_parts and all(part in low for part in phrase_parts):
+            hits.append(f"{where}: {phrase_label}")
     return hits
+
+
+def beat_timing_source(ws: Workspace, beat_id: str) -> str | None:
+    """The "source" field of a beat's timing JSON, or None if it can't be read.
+
+    "recorded" means the user's own voice (Task 6); the tell scan is a check
+    against machine-drafted prose and has nothing to say about someone's own
+    words, so those beats are excluded before the scan ever sees them.
+    """
+    path = ws.timings / f"{beat_id}.json"
+    if not path.exists():
+        return None
+    try:
+        data = json.loads(path.read_text())
+    except json.JSONDecodeError:
+        return None
+    return data.get("source") if isinstance(data, dict) else None
 
 
 def faststart(video: Path, ffprobe: str) -> bool:
@@ -189,6 +230,7 @@ def main() -> int:
     ap.add_argument("--strict", action="store_true",
                     help="treat dead air and language tells as failures too")
     args = ap.parse_args()
+    require_plan_workspace(args)
 
     ffmpeg = find_ffmpeg()
     ffprobe = ffprobe_for(ffmpeg)
@@ -245,18 +287,28 @@ def main() -> int:
     else:
         report.check(True, "dead air", f"no spans over {DEAD_AIR_LIMIT}s")
 
-    texts = {f"beat {b['id']}": b["narration"] for b in plan["beats"]}
+    texts = {
+        f"beat {b['id']}": b["narration"]
+        for b in plan["beats"]
+        if beat_timing_source(ws, b["id"]) != "recorded"
+    }
     for kind, card in (plan.get("cards") or {}).items():
         if kind == "theme" or not isinstance(card, dict):
             continue
         for field in ("headline", "quiet", "sub"):
             if card.get(field):
                 texts[f"card {kind}.{field}"] = card[field]
-    hits = scan_language(texts)
-    report.check(not hits, "language",
-                 "; ".join(hits[:4]) + (f" (+{len(hits)-4} more)" if len(hits) > 4 else "")
-                 if hits else "no em dashes or machine-drafted vocabulary",
-                 fatal=args.strict)
+
+    language = cfg["language"]
+    if not tells_known(language):
+        report.check(False, "language",
+                     f"no tell list for '{language}' — scan skipped", fatal=False)
+    else:
+        hits = scan_language(texts, language)
+        report.check(not hits, "language",
+                     "; ".join(hits[:4]) + (f" (+{len(hits)-4} more)" if len(hits) > 4 else "")
+                     if hits else "no em dashes or machine-drafted vocabulary",
+                     fatal=args.strict)
 
     print(f"\n  {dur:.1f}s · {size_mb:.1f} MB · {len(plan['beats'])} beats")
 

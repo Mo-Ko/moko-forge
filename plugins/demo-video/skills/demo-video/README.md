@@ -22,9 +22,9 @@ after it is not, which is why the checkpoint sits where it does.
 | 0 | Toolchain | `setup_check.py` reports what is missing, installs only with consent |
 | 1 | Understand | Reads the repo and states its understanding **before** planning |
 | 2 | Strategy | `web`, `terminal` or `code`, chosen by what the project's users look at |
-| 3 | Gather | Identity, where it will be published, how to start the app, quota costs |
+| 3 | Gather | Identity, publish destination, demo language, who narrates, app startup, quota costs |
 | 4 | Plan | Writes `demo.json`, then derives the palette and fonts from the project |
-| 5 | Narrate | Local TTS; prints each beat's real duration to tune against |
+| 5 | Narrate | Local TTS (Kokoro for English, Piper for German) or your own recording; prints each beat's real duration to tune against |
 | 6 | **Approve** | Probe every selector, render a storyboard, **stop for you** |
 | 7 | Record, assemble, verify | Capture, cut, and a measured pass/fail gate |
 | 8 | Deliver | The MP4, chosen stills, and copy written for that destination |
@@ -51,6 +51,23 @@ For a TikTok or Reels short, set `config.viewport` to 1080x1920 instead of
 cropping: the frame, cards and caption geometry all follow the plan, and
 `captions.py --karaoke` switches to per-word highlights.
 
+## Language and voice
+
+Three knobs, same precedence everywhere (beat > plan `config` > user config >
+default):
+
+- `language` — `"en"` (Kokoro) or `"de"` (Piper, `de_DE-thorsten-high`
+  recommended). Budget ~1.7 words/sec for German narration vs 2.0 for English.
+- `voice` — any installed Kokoro or Piper voice. Browse and install more with
+  `narrate.py --voices-available --language de` and `--install-voice <name>`;
+  installs are gated on a machine-compatibility check.
+- `narrationSource` — `"tts"` (default) or `"recorded"`: `narrate.py` lists
+  the beats still missing your voice and prints the exact
+  `record_voice.py --beat <id>` command for each.
+
+Mismatches refuse loudly — a Kokoro voice with `language: "de"`, an
+uninstalled Piper model, or a silent take all stop the run with the fix named.
+
 ## Scripts
 
 Each takes `--plan` and `--workspace`. They run from the skill directory and are
@@ -60,7 +77,9 @@ not copied into your project.
 |---|---|
 | `setup_check.py` | toolchain report, consented install |
 | `theme.mjs` | derive palette and fonts from the project (`--write` merges into the plan) |
-| `narrate.py` | narration + word timings (`--audition` compares voices) |
+| `narrate.py` | narration + word timings (`--audition` compares voices; `--voices-available` / `--install-voice` browse and install the Piper catalog) |
+| `record_voice.py` | record a beat in your own voice, or ingest a WAV with `--from-file` |
+| `align.py` | whisper word timings for audio the TTS did not time |
 | `captions.py` | ASS + SRT from those timings |
 | `cards.mjs` | animated title and closing cards, captured deterministically |
 | `probe.mjs` | resolves every selector, reports ambiguity |

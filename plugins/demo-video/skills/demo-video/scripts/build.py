@@ -43,7 +43,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib import (  # noqa: E402
-    Workspace, base_parser, duration_of, find_ffmpeg, load_plan, resolve_config, run,
+    Workspace, base_parser, duration_of, find_ffmpeg, load_plan,
+    require_plan_workspace, resolve_config, run,
 )
 
 W, H, FPS = 1920, 1080, 30
@@ -287,6 +288,7 @@ def main() -> int:
     ap.add_argument("--social", choices=["9:16", "1:1"], help="also render a social crop")
     ap.add_argument("--keep-stage", action="store_true")
     args = ap.parse_args()
+    require_plan_workspace(args)
 
     ffmpeg = find_ffmpeg()
     plan = load_plan(args.plan)
