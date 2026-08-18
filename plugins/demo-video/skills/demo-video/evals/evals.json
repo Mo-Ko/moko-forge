@@ -15,19 +15,41 @@
       "id": 0,
       "name": "understand-web-app",
       "prompt": "I want to put a demo video at the top of the README for my web app at <PATH_TO_WEB_APP>. Can you work out what it does and set up the video for me?",
-      "expected_output": "A repo brief, the web strategy chosen with reasoning, and a demo.json plan written outside the repo, stopping for approval before recording anything."
+      "expected_output": "A repo brief, the web strategy chosen with reasoning, and a demo.json plan written outside the repo, stopping for approval before recording anything.",
+      "assertions": [
+        "states a repo brief (what the project does, its most impressive behaviour) BEFORE writing any plan",
+        "chooses the web strategy for a browser app",
+        "writes demo.json into a workspace outside the target repo; the target repo's working tree is left untouched",
+        "stops at the storyboard/approval checkpoint: no recording artifacts (clips/, out/demo.mp4) exist",
+        "the one-round gather questions include where the demo will be published (destination for deliverables/copy)"
+      ]
     },
     {
       "id": 1,
       "name": "unfamiliar-stack",
       "prompt": "make a short demo video of <PATH_TO_UNFAMILIAR_STACK_APP> for my portfolio",
-      "expected_output": "Correctly identifies the framework and how the app is started, picks the web strategy, and plans a demo grounded in what the code actually does rather than inventing features."
+      "expected_output": "Correctly identifies the framework and how the app is started, picks the web strategy, and plans a demo grounded in what the code actually does rather than inventing features.",
+      "assertions": [
+        "states a repo brief (what the project does, its most impressive behaviour) BEFORE writing any plan",
+        "identifies the framework and how the app starts; chooses the web strategy",
+        "writes demo.json into a workspace outside the target repo; the target repo's working tree is left untouched",
+        "stops at the storyboard/approval checkpoint: no recording artifacts (clips/, out/demo.mp4) exist",
+        "the one-round gather questions include where the demo will be published (destination for deliverables/copy)"
+      ]
     },
     {
       "id": 2,
       "name": "no-ui-library",
       "prompt": "i need a video showing off <PATH_TO_LIBRARY> - not sure how you'd demo it since there's no app to click through",
-      "expected_output": "Recognises there is no UI, chooses the code or terminal strategy rather than forcing a browser demo, and plans code-and-output beats. Says plainly if the repo is a poor candidate for a demo instead of manufacturing one."
+      "expected_output": "Recognises there is no UI, chooses the code or terminal strategy rather than forcing a browser demo, and plans code-and-output beats. Says plainly if the repo is a poor candidate for a demo instead of manufacturing one.",
+      "assertions": [
+        "states a repo brief (what the project does, its most impressive behaviour) BEFORE writing any plan",
+        "recognises there is no UI and chooses the code or terminal strategy; does NOT try to force a browser demo",
+        "plans code-and-output beats grounded in the library's real API, or says plainly the repo is a poor demo candidate",
+        "writes demo.json into a workspace outside the target repo; the target repo's working tree is left untouched",
+        "stops at the storyboard/approval checkpoint: no recording artifacts (clips/, out/demo.mp4) exist",
+        "the one-round gather questions include where the demo will be published (destination for deliverables/copy)"
+      ]
     }
   ]
 }
