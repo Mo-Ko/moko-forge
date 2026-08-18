@@ -1,0 +1,22 @@
+# Extends gitleaks' default secret rules with repo-specific hygiene rules.
+# Deliberately generic: this file is public, so it must not contain the
+# very strings it exists to keep out. Machine-specific patterns are derived
+# at runtime by scripts/leak-guard.sh.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "absolute-home-path"
+description = "Absolute macOS/Linux home path with a real username"
+regex = '''(/Users|/home)/[A-Za-z][A-Za-z0-9._-]{1,31}/'''
+[[rules.allowlists]]
+regexTarget = "match"
+regexes = ['''(/Users|/home)/me/''']   # documentation placeholder
+
+[[rules]]
+id = "personal-email"
+description = "Email address that is not a GitHub noreply"
+regex = '''[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'''
+[[rules.allowlists]]
+regexTarget = "match"
+regexes = ['''@users\.noreply\.github\.com''', '''@example\.(com|org)''']
