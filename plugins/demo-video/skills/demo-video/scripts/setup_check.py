@@ -202,7 +202,7 @@ def report(state: dict, venv: Path) -> list[str]:
         missing.append("kokoro")
 
     if state["whisper"]:
-        stamp_ok("whisper", "word timings for recorded and Piper narration")
+        stamp_ok("whisper", str(venv))
     else:
         stamp_fail("whisper", "word timings for recorded and Piper narration")
         missing.append("whisper")
@@ -251,7 +251,7 @@ def install(missing: list[str], venv: Path, state: dict) -> int:
             if rc != 0:
                 return rc
 
-    if "kokoro" in missing:
+    if any(m in missing for m in ("kokoro", "whisper", "piper")):
         if not venv.exists():
             print(f"\nCreating toolchain venv at {venv}")
             venv.parent.mkdir(parents=True, exist_ok=True)
