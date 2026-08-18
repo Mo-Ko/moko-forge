@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -46,6 +47,37 @@ from lib import (  # noqa: E402
 
 SAMPLE_RATE = 24_000
 TARGET_LUFS = -16.0
+
+KOKORO_VOICE = re.compile(r"^[abefhijpz][fm]_")
+PIPER_VOICE = re.compile(r"^([a-z]{2})_[A-Z]{2}-")
+
+
+def backend_for(voice: str, language: str) -> str:
+    """Which TTS engine renders this voice, refusing loudly on mismatch.
+
+    Kokoro is English-only in this pipeline; Piper voice names carry their
+    language as a prefix (de_DE-thorsten-high). A mismatch must stop the run:
+    falling back silently would ship a demo narrated in the wrong language,
+    the same failure class as an uninstalled voice.
+    """
+    m = PIPER_VOICE.match(voice)
+    if m:
+        if m.group(1) != language:
+            raise SystemExit(
+                f"error: voice {voice} speaks '{m.group(1)}' but the plan's "
+                f"language is '{language}'. Pick a {language} voice or change "
+                f"config.language.")
+        return "piper"
+    if KOKORO_VOICE.match(voice):
+        if language != "en":
+            raise SystemExit(
+                f"error: {voice} is a Kokoro voice and Kokoro speaks English "
+                f"only, but language is '{language}'. Use a Piper voice "
+                f"(e.g. de_DE-thorsten-high for German).")
+        return "kokoro"
+    raise SystemExit(f"error: unrecognised voice name '{voice}' — expected a "
+                     f"Kokoro (bm_*, af_*, …) or Piper (de_DE-*, …) name.")
+
 
 # Neutral mid-register voices suited to a documentary read. Bright "explainer"
 # voices (af_heart and friends) undercut a technical demo.
