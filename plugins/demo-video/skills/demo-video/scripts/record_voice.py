@@ -28,6 +28,9 @@ def list_devices(ffmpeg: str) -> None:
 
 
 def record(device: str, dest: Path, ffmpeg: str) -> None:
+    if sys.platform != "darwin":
+        raise SystemExit("error: microphone capture is implemented for macOS "
+                         "(avfoundation) only. Use --from-file elsewhere.")
     print("Recording — press q to stop.")
     subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-f", "avfoundation",
                     "-i", f":{device}", str(dest)], check=True)
@@ -78,6 +81,8 @@ def main() -> int:
         src = ws.audio / f"{args.beat}.take.wav"
         record(args.device, src, ffmpeg)
     ingest(src, beat, cfg["language"], ws, ffmpeg)
+    # Don't delete the .take.wav if ingest() fails: a good take survives a whisper failure
+    # and can be retried via --from-file on a later run.
     if not args.from_file:
         src.unlink(missing_ok=True)
     return 0

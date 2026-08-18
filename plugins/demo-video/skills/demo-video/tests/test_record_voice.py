@@ -1,4 +1,5 @@
 import json
+import sys
 import wave
 import struct
 import lib
@@ -36,3 +37,11 @@ def test_ingest_normalises_aligns_and_marks_recorded(tmp_path):
         assert w.getnchannels() == 1
     data = json.loads((ws.timings / "b3.json").read_text())
     assert data["source"] == "recorded"
+
+
+def test_record_refuses_non_darwin_platform(tmp_path, monkeypatch):
+    import pytest
+    monkeypatch.setattr(sys, "platform", "linux")
+    dest = tmp_path / "test.wav"
+    with pytest.raises(SystemExit):
+        record_voice.record("0", dest, "ffmpeg")
