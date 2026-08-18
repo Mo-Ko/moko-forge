@@ -111,6 +111,16 @@ Ask for these together, in one round, with sensible suggestions prefilled:
   count them and say so before spending. Prefer pre-existing fixture state: a
   seeded database or an already-populated record makes most beats free and
   removes the waiting from the video at the same time.
+- **Which language the demo speaks** — suggest the config file's `language`
+  (or English when unset). English narrates with Kokoro; German narrates with
+  a Piper voice (`de_DE-thorsten-high` is the tested default). Budget ~1.7
+  words per second for German narration — German words run longer than the
+  2 wps English budget.
+- **Who narrates** — a synthesized voice, or the user's own recording. If
+  they choose to speak, each beat is captured with `record_voice.py --beat
+  <id>` (or `--from-file` for takes recorded elsewhere) after the plan is
+  approved; timings come from local whisper alignment, so captions work the
+  same either way.
 
 ### 4. Write the plan
 
@@ -196,6 +206,14 @@ here; it is asked per run in step 3, because it belongs to the video, not the
 machine. A voice named anywhere in that chain that is not actually installed
 refuses with a non-zero exit naming the voice and `--voices`, rather than
 letting Kokoro silently fetch whatever it can reach.
+
+Non-English narration uses Piper rather than Kokoro: pick a Piper voice
+(`de_DE-*` for German), installed once with `python -m piper.download_voices
+<voice> --data-dir ~/.demo-video/piper`. A Kokoro voice with a non-English
+`language`, an uninstalled Piper model, or a voice/language mismatch refuses
+with a non-zero exit — never a silent fallback to English. Piper output and
+recorded narration get word timings from `align.py` (local whisper); the
+language is passed from config, never auto-detected.
 
 ### 6. Probe, storyboard, then stop for approval
 
@@ -332,4 +350,6 @@ not copied into the target repo.
 | `storyboard.mjs` | contact sheet of each beat's end state |
 | `record.mjs` | browser capture with synthetic cursor |
 | `build.py` | zoom, crossfades, captions, encode, social crop |
+| `align.py` | whisper word timings for audio the TTS did not time |
+| `record_voice.py` | capture or ingest the user's own narration (`--list-devices`, `--from-file`) |
 | `verify.py` | measured pass/fail gate |

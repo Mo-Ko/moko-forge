@@ -48,7 +48,9 @@ silently filming a UI that no longer matches.
   "healthChecks": ["http://127.0.0.1:8000/health"],
   "crossfade": 0.25,
   "accent": "#16324F",         // cursor and click-ripple colour
-  "voice": "bm_george",        // bm_* British, am_* American
+  "voice": "bm_george",        // bm_* British, am_* American; or de_DE-* for Piper
+  "language": "en",            // "en" (Kokoro) or "de" (Piper); default "en"
+  "narrationSource": "tts",    // "tts" (synthesized) or "recorded" (user's own); default "tts"
   "langCode": "b",
 
   // Viewer preferences applied before the app boots. This is how to make a
@@ -119,6 +121,8 @@ card; on the title card you have not earned the click yet.
   "minDuration": 6.2,             // hold at least this long (cards with a lot to read)
   "optional": true,               // excluded unless --include-optional
   "card": "closing",              // renders a card instead of filming the app
+  "narrationSource": "recorded",  // per-beat override of config.narrationSource
+  "voice": "de_DE-thorsten-high", // Piper model or Kokoro prefix; overrides config
   "actions": [ ]
 }
 ```
