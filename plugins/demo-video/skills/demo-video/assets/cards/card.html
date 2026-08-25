@@ -96,6 +96,21 @@
       .credit.subtle { margin-top: 48px; font-size: 23px; }
       .credit.subtle .link { font-size: 22px; }
 
+      /* The one action a pitch asks for, set like the button the viewer will
+         go looking for. Filled with the accent because it is the only element
+         on any card that must read as "press this"; the destination sits
+         beside it so acting costs no search. */
+      .cta-row { display: flex; align-items: center; gap: 30px; margin-top: 64px; }
+      .cta-action {
+        font-family: __SANS__; font-weight: 600; font-size: 33px;
+        letter-spacing: -0.01em; color: var(--ground); background: var(--accent);
+        border-radius: 14px; padding: 22px 44px;
+      }
+      .cta-contact {
+        font-family: __MONO__; font-size: 30px; letter-spacing: -0.01em;
+        color: var(--accent);
+      }
+
       /* ---------------------------------------------------------- motion --
          Every animation declares `both` for fill-mode, and that is load
          bearing rather than stylistic. cards.mjs captures frames by pausing
@@ -156,6 +171,16 @@
       .chip:nth-child(6) { animation-delay: 1.20s; }
 
       .credit { animation: riseIn .66s cubic-bezier(.22,1,.36,1) 1.16s both; }
+
+      .cta-row { animation: riseIn .66s cubic-bezier(.22,1,.36,1) .92s both; }
+      /* Two gentle pulses after the entrance, then still. Finite on purpose:
+         a loop that never settles reads as a GIF, and the card's own drift
+         already keeps the held tail moving. */
+      .cta-action { animation: ctaPulse 2.4s ease-in-out 1.7s both; }
+      @keyframes ctaPulse {
+        0%, 50%, 100% { transform: scale(1); }
+        25%, 75%      { transform: scale(1.035); }
+      }
 
       /* ------------------------------------------------------- style packs --
          Every rule below is scoped under a `.pack-NAME` class on <body>, so
@@ -252,6 +277,7 @@
       .pack-swiss .sub      { animation-duration: .40s; animation-delay: .14s; }
       .pack-swiss .credit   { animation-duration: .38s; animation-delay: .40s; }
       .pack-swiss .chip     { animation-duration: .40s; border-radius: 2px; }
+      .pack-swiss .cta-action { border-radius: 2px; }
       .pack-swiss .rule     { height: 10px; width: 160px; animation-duration: .40s; }
 
       .pack-swiss h1 {

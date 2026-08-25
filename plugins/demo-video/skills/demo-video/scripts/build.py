@@ -50,6 +50,10 @@ from lib import (  # noqa: E402
 W, H, FPS = 1920, 1080, 30
 ZOOM_MAX, ZOOM_IN, ZOOM_OUT = 1.85, 0.7, 0.5
 STRETCH_MAX = 1.6
+# How far the optional drift travels over a whole beat. Matches the cards'
+# CSS drift (scale 1.035) closely enough that a card beat and a filmed beat
+# read as the same editing hand.
+DRIFT_ZOOM = 1.045
 
 # Transitions that read as a deliberate edit rather than an effect. The list is
 # deliberately short. Everything omitted was either checked and rejected or
@@ -91,6 +95,10 @@ TRANSITION_AXIS = {
 }
 
 
+def plan_seed(plan: dict) -> str:
+    return plan.get("config", {}).get("seed") or plan.get("repo", {}).get("name", "demo")
+
+
 def seeded_transitions(plan: dict, cuts: int) -> list[str]:
     """One transition per cut, varied but deterministic.
 
@@ -107,7 +115,7 @@ def seeded_transitions(plan: dict, cuts: int) -> list[str]:
     if explicit:
         return [explicit] * cuts
 
-    seed = plan.get("config", {}).get("seed") or plan.get("repo", {}).get("name", "demo")
+    seed = plan_seed(plan)
     chosen: list[str] = []
     for i in range(cuts):
         digest = hashlib.sha256(f"{seed}:{i}".encode()).digest()
@@ -149,7 +157,48 @@ def zoom_filter(roi: dict, total: float, zoom_max: float) -> str:
     return f"zoompan=z='{zexpr}':x='{xexpr}':y='{yexpr}':d=1:s={W}x{H}:fps={FPS}"
 
 
-def render_beat(beat: dict, ws: Workspace, plan: dict, ffmpeg: str, fontsdir: Path | None) -> tuple[Path, float]:
+def wants_drift(beat: dict, cfg: dict) -> bool:
+    """Whether this filmed beat gets the slow push when it has no ROI zoom.
+
+    A beat's own `motion` key wins (true/"drift" opts in, false/"off" opts
+    out), then the resolved config's `motion`. The default is off so that a
+    plan written before this option existed re-renders exactly as it did.
+    """
+    per_beat = beat.get("motion")
+    if per_beat is not None:
+        return per_beat not in (False, "off")
+    return cfg.get("motion", "off") == "drift"
+
+
+def drift_filter(beat_id: str, seed: str, captured: float) -> tuple[str, str]:
+    """A slow Ken Burns move across the whole clip, so no shot sits static.
+
+    Direction is hashed from seed+beat id, the same idiom as
+    seeded_transitions(): deterministic per plan (a re-render repeats the
+    same edit) while consecutive beats still vary. The window is anchored
+    slightly left of centre, where UIs put their primary content — the same
+    42% anchor the cards' CSS drift uses.
+
+    Returns (filter, note). The filter must sit FIRST in the beat's chain,
+    before any setpts: zoompan restamps its output at a constant fps, so
+    running it after a setpts slowdown would silently discard the slowdown.
+    On the raw clip that restamp is a no-op — record.mjs encodes at the same
+    constant fps.
+    """
+    frames = max(1, int(captured * FPS))
+    digest = hashlib.sha256(f"{seed}:{beat_id}:drift".encode()).digest()
+    z = DRIFT_ZOOM
+    if digest[0] % 2 == 0:
+        zexpr, note = f"1+{z - 1:.5f}*(in/{frames})", "drift in"
+    else:
+        zexpr, note = f"{z:.5f}-{z - 1:.5f}*(in/{frames})", "drift out"
+    xexpr = "0.42*iw*(1-1/zoom)"
+    yexpr = "0.5*ih*(1-1/zoom)"
+    return (f"zoompan=z='{zexpr}':x='{xexpr}':y='{yexpr}':d=1:s={W}x{H}:fps={FPS}", note)
+
+
+def render_beat(beat: dict, ws: Workspace, plan: dict, cfg: dict, ffmpeg: str,
+                fontsdir: Path | None) -> tuple[Path, float]:
     bid = beat["id"]
     stage = ws.dir("stage") / f"{bid}.mp4"
     audio = ws.audio / f"{bid}.wav"
@@ -188,6 +237,19 @@ def render_beat(beat: dict, ws: Workspace, plan: dict, ffmpeg: str, fontsdir: Pa
         captured = duration_of(clip, ffmpeg)
         target = max(narration, captured)
         inputs = ["-i", str(clip)]
+
+        roi_path = ws.roi / f"{bid}.json"
+        zf = ""
+        if roi_path.exists():
+            zf = zoom_filter(json.loads(roi_path.read_text()), target, beat.get("zoomMax", ZOOM_MAX))
+
+        # Drift only where no ROI push-in already provides the motion, and
+        # before any setpts (see drift_filter on why the order is load-bearing).
+        if not zf and wants_drift(beat, cfg):
+            df, note = drift_filter(bid, plan_seed(plan), captured)
+            filters.append(df)
+            notes.append(note)
+
         if captured + 0.05 < target:
             factor = target / captured
             if factor <= STRETCH_MAX:
@@ -197,12 +259,9 @@ def render_beat(beat: dict, ws: Workspace, plan: dict, ffmpeg: str, fontsdir: Pa
                 filters.append(f"tpad=stop_mode=clone:stop_duration={target-captured:.3f}")
                 notes.append(f"held {target-captured:.1f}s")
 
-        roi_path = ws.roi / f"{bid}.json"
-        if roi_path.exists():
-            zf = zoom_filter(json.loads(roi_path.read_text()), target, beat.get("zoomMax", ZOOM_MAX))
-            if zf:
-                filters.append(zf)
-                notes.append("zoom")
+        if zf:
+            filters.append(zf)
+            notes.append("zoom")
 
     ass = ws.captions / f"{bid}.ass"
     if ass.exists():
@@ -327,7 +386,7 @@ def main() -> int:
         if not (ws.clips / f"{bid}.mp4").exists() and not (card_png and card_png.exists()):
             print(f"  {bid:16} SKIPPED — no capture and no card")
             continue
-        path, target = render_beat(beat, ws, plan, ffmpeg, fontsdir)
+        path, target = render_beat(beat, ws, plan, cfg, ffmpeg, fontsdir)
         rendered.append((bid, path, target))
 
     if not rendered:

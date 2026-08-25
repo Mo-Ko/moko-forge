@@ -1,7 +1,10 @@
 # demo-video
 
 Turn a local repository into a short narrated, captioned demo video: something
-to put at the top of a README, on LinkedIn, or in a job application.
+to put at the top of a README, on LinkedIn, or in a job application. Or a
+**pitch video**: the same pipeline restructured to sell — cold open on the
+payoff, the buyer's problem before the product, proof on screen, and a single
+call-to-action card that asks the viewer to buy or reach out.
 
 Everything runs locally. No API keys, no paid tiers, no upload.
 
@@ -9,7 +12,8 @@ Everything runs locally. No API keys, no paid tiers, no upload.
 /plugin install demo-video@moko-forge
 ```
 
-Then just ask: *"make a demo video for this repo"*.
+Then just ask: *"make a demo video for this repo"* — or *"make a pitch video
+that gets clients to book a call"*.
 
 ## What it does
 
@@ -17,6 +21,14 @@ Understands the repo and states that understanding before planning anything.
 Picks a capture strategy. Writes a plan file. Narrates. Probes every selector.
 Renders a storyboard and stops for your approval. Records, assembles, verifies.
 Output is landscape or native 9:16 vertical, chosen by the plan's viewport.
+
+In pitch mode it also asks who the one buyer is, what outcome they get, and
+the one action the video should drive; keeps every filmed shot in motion (a
+seeded Ken Burns drift plus the existing zoom push-ins and animated cards);
+and ends on a CTA card whose button pulses next to the exact place to act.
+The copy rules are anti-hype on purpose — verify.py already fails narration
+containing marketing tell-words, so the persuasion comes from named problems,
+real numbers, and the product visibly working.
 
 The approval checkpoint is deliberate: everything before it is cheap and
 everything after it is not.

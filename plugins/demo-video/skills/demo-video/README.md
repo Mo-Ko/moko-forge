@@ -11,6 +11,15 @@ There is nothing to type. Ask for what you want:
 > I need something for the top of my README
 > record a walkthrough of this app for LinkedIn
 > re-record the demo, the UI changed
+> make a pitch video that gets clients to book a call
+
+That last one switches the skill into **pitch mode**: same pipeline, but the
+video is organised around the buyer's problem instead of the product — cold
+open on the payoff, problem before product, proof on screen, and a `cta` end
+card with one action and the exact place to take it. It also asks three extra
+questions up front (who the one viewer is, what they get, the one action) and
+turns on faster cuts plus a slow drift on every filmed shot, so nothing sits
+static. The playbook lives in `references/pitch.md`.
 
 ## The workflow
 
@@ -81,12 +90,12 @@ not copied into your project.
 | `record_voice.py` | record a beat in your own voice, or ingest a WAV with `--from-file` |
 | `align.py` | whisper word timings for audio the TTS did not time |
 | `captions.py` | ASS + SRT from those timings |
-| `cards.mjs` | animated title and closing cards, captured deterministically |
+| `cards.mjs` | animated title, closing and cta cards, captured deterministically |
 | `probe.mjs` | resolves every selector, reports ambiguity |
 | `storyboard.mjs` | contact sheet of each beat's end state |
 | `surface.py` | builds a terminal or editor surface for projects with no UI |
 | `record.mjs` | browser capture with a synthetic cursor |
-| `build.py` | zoom, transitions, captions, encode, social crop |
+| `build.py` | zoom, drift motion, transitions, captions, encode, social crop |
 | `verify.py` | measured pass/fail gate |
 
 ## References
@@ -95,6 +104,7 @@ Read the one matching your project before writing a plan; each describes a
 genuinely different capture approach.
 
 - `references/plan-schema.md` — the plan format, every action verb, a worked example
+- `references/pitch.md` — pitch mode: the arc, the copy rules, pacing, the cta card
 - `references/web-app.md` — browser capture, selectors, app startup, fonts
 - `references/cli-tool.md` — terminal capture for CLI tools
 - `references/library-api.md` — code-and-output demos for projects with no UI

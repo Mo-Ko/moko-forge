@@ -39,6 +39,9 @@ REQUIRED_FILTERS = ("subtitles", "zoompan", "xfade", "loudnorm")
 # user config > default precedence as everything else here; narrate.py reads
 # it per beat via narration_source(), falling back to this resolved value.
 # Identity (name, site) is deliberately absent: it is asked per run, not configured.
+# `motion` ("off" or "drift") is whether filmed beats with no ROI zoom get a slow
+# Ken Burns push instead of sitting fully static; "off" keeps existing plans
+# rendering byte-for-byte as before, and pitch plans opt in.
 CONFIG_DEFAULTS: dict = {
     "voice": "bm_george",
     "langCode": None,
@@ -51,6 +54,7 @@ CONFIG_DEFAULTS: dict = {
     "deviceScaleFactor": 2,
     "targetLufs": -16.0,
     "deliverables": {},
+    "motion": "off",
 }
 
 

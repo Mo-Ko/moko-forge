@@ -136,8 +136,8 @@ function bodyFor(kind, plan) {
   const identity = plan.identity || {}
   const product = plan.repo?.name || card.product || ''
   // The repo URL is redundant on the title card (you have not earned the click
-  // yet) and useful on the closing card, so only the closing card carries it.
-  const repoUrl = kind === 'closing' ? (plan.repo?.shortUrl || '') : ''
+  // yet) and useful on the end card — closing or cta — so only those carry it.
+  const repoUrl = kind === 'closing' || kind === 'cta' ? (plan.repo?.shortUrl || '') : ''
 
   const parts = [`<div class="wordmark"><div class="dot"></div><span class="name">${escapeHtml(product)}</span></div>`]
 
@@ -150,6 +150,14 @@ function bodyFor(kind, plan) {
   if (card.chips?.length) {
     parts.push('<div class="chips">' +
       card.chips.map((c) => `<span class="chip">${escapeHtml(c)}</span>`).join('') + '</div>')
+  }
+  // A cta card ends a pitch: one action, stated once, next to the exact place
+  // to take it. Anything beyond a single action + destination dilutes both.
+  if (kind === 'cta' && (card.action || card.contact)) {
+    const row = []
+    if (card.action) row.push(`<span class="cta-action">${escapeHtml(card.action)}</span>`)
+    if (card.contact) row.push(`<span class="cta-contact">${escapeHtml(card.contact)}</span>`)
+    parts.push(`<div class="cta-row">${row.join('')}</div>`)
   }
   parts.push(creditLine(identity, repoUrl, kind === 'title'))
   return parts.join('\n')

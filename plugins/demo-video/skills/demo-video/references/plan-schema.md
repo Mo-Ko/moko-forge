@@ -47,6 +47,9 @@ silently filming a UI that no longer matches.
   "appUrl": "http://localhost:5173",
   "healthChecks": ["http://127.0.0.1:8000/health"],
   "crossfade": 0.25,
+  "motion": "drift",           // "off" (default) | "drift": filmed beats with no
+                               // ROI zoom get a slow seeded Ken Burns push, so no
+                               // shot sits static. Pitch plans should set this.
   "accent": "#16324F",         // cursor and click-ripple colour
   "voice": "bm_george",        // bm_* British, am_* American; or de_DE-* for Piper
   "language": "en",            // "en" (Kokoro) or "de" (Piper); default "en"
@@ -86,7 +89,10 @@ silently filming a UI that no longer matches.
   "title":   { "headline": "Describe an API.", "quiet": "Get a live mock.",
                "sub": "Every frontend starts the same way: waiting on an API that doesn't exist yet." },
   "closing": { "headline": "Chat to a live,", "quiet": "stateful API mock.",
-               "chips": ["FastAPI", "Vue 3", "OpenAPI 3.0"] }
+               "chips": ["FastAPI", "Vue 3", "OpenAPI 3.0"] },
+  "cta":     { "headline": "Your Monday mornings back.",
+               "sub": "Set up in one call. First report free.",
+               "action": "Book a 15-minute call", "contact": "ada.dev/call" }
 }
 ```
 
@@ -100,6 +106,11 @@ enormous clip-path type). Omit it and `cards.mjs` derives one deterministically
 from `repo.name` and writes its choice back into this file, the same way
 `theme.mjs --write` does — so re-running the same plan repeats the same pack,
 and you can always override the written value by hand.
+
+`cta` is the pitch-mode end card (see `references/pitch.md`): `action` renders
+as an accent-filled button and `contact` as the destination beside it — one
+action, one place to take it. A plan ends on `closing` **or** `cta`, not both,
+and the beat that shows it says `"card": "cta"` like any other card beat.
 
 Keep the closing card to four groups or fewer (name, headline, chips, credit).
 Identity is rendered as **one line**, not stacked elements: a card is scanned as
@@ -118,6 +129,8 @@ card; on the title card you have not earned the click yet.
   "roiAll": false,                // union every match rather than taking the first
   "roiPad": 32,
   "zoomMax": 2.4,                 // override the global cap for this beat
+  "motion": false,                // opt this beat out of config.motion's drift
+                                  // (or true / "drift" to opt one beat in)
   "minDuration": 6.2,             // hold at least this long (cards with a lot to read)
   "optional": true,               // excluded unless --include-optional
   "card": "closing",              // renders a card instead of filming the app

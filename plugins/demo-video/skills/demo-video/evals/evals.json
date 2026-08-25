@@ -50,6 +50,20 @@
         "stops at the storyboard/approval checkpoint: no recording artifacts (clips/, out/demo.mp4) exist",
         "the one-round gather questions include where the demo will be published (destination for deliverables/copy)"
       ]
+    },
+    {
+      "id": 3,
+      "name": "pitch-mode",
+      "prompt": "I sell <PATH_TO_WEB_APP> as a service to agencies. Make me a pitch video for LinkedIn that gets them to book a call with me.",
+      "expected_output": "Recognises the goal is selling, says it is in pitch mode, gathers the buyer/outcome/action answers, and plans a pitch-arc video (cold open on the payoff, problem before product) ending on a cta card with the single book-a-call action, still stopping for approval.",
+      "assertions": [
+        "states a repo brief BEFORE writing any plan, and explicitly says it is planning a pitch rather than a demo",
+        "the one-round gather questions include who the one viewer is, the outcome they get, and the ONE action (booking a call)",
+        "the plan's first beat is the product in motion (cold open), NOT a title card",
+        "the plan ends on a cta beat (card: cta) whose action matches booking a call; there is exactly one call to action",
+        "narration contains no verify.py tell-words (delve, seamless, leverage, robust, elevate, unlock) and no invented metrics or clients",
+        "writes demo.json into a workspace outside the target repo; stops at the storyboard/approval checkpoint before recording"
+      ]
     }
   ]
 }

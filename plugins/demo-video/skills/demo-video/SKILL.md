@@ -1,6 +1,6 @@
 ---
 name: demo-video
-description: Produce a narrated, captioned demo video of a local code repository — understand what the project does, plan the shots, record the app, and assemble a finished MP4 with title and closing cards. Use this whenever someone wants to show off a project on video: "make a demo video", "record a walkthrough of this repo", "I need a video for my README", "screencast this app", "something to put on LinkedIn / in a job application", "show this project in action", or when they ask for a portfolio piece, product demo, or launch video for code they have locally. Also use it when they ask to re-record or update an existing demo after a UI change. Applies to web apps, CLI tools, and libraries alike — the skill picks the right capture approach per project.
+description: Produce a narrated, captioned demo or pitch video of a local code repository — understand what the project does, plan the shots, record the app, and assemble a finished MP4 with title, closing or call-to-action cards. Use this whenever someone wants to show off or sell a project on video: "make a demo video", "record a walkthrough of this repo", "I need a video for my README", "screencast this app", "something to put on LinkedIn / in a job application", "show this project in action", or when they ask for a portfolio piece, product demo, or launch video for code they have locally. Also use it for selling — "make a pitch video", "a sales video for my product", "a video that gets clients to reach out / buy / book a call", "promo video for my SaaS" — where it structures the video as a pitch ending in one call to action. Also use it when they ask to re-record or update an existing demo after a UI change. Applies to web apps, CLI tools, and libraries alike — the skill picks the right capture approach per project.
 ---
 
 # Demo video from a repository
@@ -77,6 +77,22 @@ someone believe the project is worth their attention. A demo that lists features
 is forgettable; a demo that proves one non-obvious claim is not. Find that
 moment and give it the most room.
 
+### 1b. Demo or pitch?
+
+Same pipeline, two different videos, and the difference is the goal, not the
+repo. A **demo** shows how the thing works — README, portfolio, job
+application. A **pitch** exists to make a specific viewer act — buy, book a
+call, reach out — and is organised around that viewer's problem rather than
+around the product.
+
+When the stated goal is selling ("get clients", "promote my SaaS", "make
+people reach out"), read `references/pitch.md` before planning and say you
+are in pitch mode. It changes the arc (cold open on the payoff, problem
+before product, a `cta` card instead of `closing`), adds three questions to
+step 3 (who the one viewer is, what they get, the one action), and turns on
+faster pacing and per-beat motion. Everything else below applies unchanged —
+including the approval checkpoint and the verify gate.
+
 ### 2. Choose a capture strategy
 
 | Project shape | Strategy | Read before planning |
@@ -121,6 +137,9 @@ Ask for these together, in one round, with sensible suggestions prefilled:
   <id>` (or `--from-file` for takes recorded elsewhere) after the plan is
   approved; timings come from local whisper alignment, so captions work the
   same either way.
+- **Pitch mode only** — the three answers from `references/pitch.md`: the
+  one viewer, the outcome they get (with an honest number where one exists),
+  and the one action the video asks for. Ask them in this same round.
 
 ### 4. Write the plan
 
@@ -135,6 +154,10 @@ Shape the story in six to eight beats. A useful default arc:
 4. Proof it is real, not a mock-up
 5. **The argument** — the one moment from step 1, given the most room
 6. Closing card
+
+A pitch plan follows the arc in `references/pitch.md` instead — cold open on
+the payoff, problem, turn, proof, ask — and ends on the `cta` card rather
+than `closing`.
 
 Writing the narration is the part that most affects how the result feels:
 
@@ -286,6 +309,7 @@ same; the reader is not:
 | LinkedIn or other social | A short post: one-line hook, two or three sentences of story, link in the body where it is clickable rather than burned into a frame. Render the `--social 9:16` crop to go with it. |
 | README / GitHub | Facts: what it does, the embed snippet, one screenshot below the video for readers whose connection never plays it. |
 | Job application | One tight paragraph tying the demo to the role: what the video proves you can do, in the vocabulary of the posting. |
+| Sales / client outreach (pitch mode) | The pitch in text form for the message that carries the video: the viewer's problem in one line, the outcome with its number, and the same single action as the cta card. Never introduce a second ask the video did not make. |
 
 Then tell them the measured facts — duration, size, loudness, what verify
 reported — and what you deliberately left out.
@@ -339,6 +363,7 @@ reason; do not disable it without a reason.
 ## Reference files
 
 - `references/plan-schema.md` — the plan format, every action verb, worked example
+- `references/pitch.md` — pitch mode: the arc, the copy rules, the cta card
 - `references/web-app.md` — browser capture, selectors, app startup
 - `references/cli-tool.md` — terminal capture
 - `references/library-api.md` — code-and-output demos for projects with no UI
