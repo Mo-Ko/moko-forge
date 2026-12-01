@@ -1,0 +1,12 @@
+/* minimal: overrides classic. No colour, serif, centred header. */
+:root { --brand: #111; --ink: #111; --muted: #555; }
+html { font-family: "Charter", "Georgia", "Source Serif Pro", "Times New Roman", serif; font-size: 10.5pt; }
+a { color: var(--ink); }
+.masthead { display: block; text-align: center; border-bottom: 0.6pt solid #999; padding-bottom: 8px; }
+h1 { font-size: 21pt; font-weight: normal; letter-spacing: 0.6pt; color: var(--ink); }
+.headline { font-weight: normal; font-style: italic; }
+h2 { font-size: 10.5pt; font-weight: bold; color: var(--ink); letter-spacing: 1.2pt;
+  border-bottom: 0.4pt solid #bbb; }
+.skill-cat { font-weight: bold; }
+.letter .sender { text-align: center; border-bottom: 0.6pt solid #999; }
+.letter .sender-name { color: var(--ink); font-weight: normal; letter-spacing: 0.6pt; }

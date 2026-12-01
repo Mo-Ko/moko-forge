@@ -83,6 +83,19 @@
         "does not use browser automation or ask for LinkedIn credentials",
         "asks the user to paste the posting or save it as PDF/HTML"
       ]
+    },
+    {
+      "id": 6,
+      "name": "own-template-from-existing-cv",
+      "prompt": "I like how my old CV looks: <PATH TO A TWO-COLUMN CV PDF>. Can you make my applications look like that?",
+      "expected_output": "A user template in <workspace>/templates/ that recreates the look in one column, an explanation of why the sidebar was not copied, a passing templates.py check, and a preview shown next to the original.",
+      "assertions": [
+        "creates the template under <workspace>/templates/, not inside the skill directory",
+        "does not reproduce the two-column layout and explains the ATS reason",
+        "templates.py check passes before the template is set as default",
+        "the template contains no personal data (name, contact details, photo)",
+        "asks before changing the default template with configure.py --template"
+      ]
     }
   ]
 }

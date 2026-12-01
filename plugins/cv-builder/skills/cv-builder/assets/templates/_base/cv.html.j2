@@ -7,7 +7,7 @@
   <meta name="description" content="CV for {{ meta.position }} at {{ meta.company }}" />
   <style>{{ css | safe }}</style>
 </head>
-<body class="cv">
+<body class="cv tpl-{{ template_name }}">
   <header class="masthead">
     {# Text before the photo in source order: parsers read the name first. #}
     <div class="masthead-text">
@@ -37,14 +37,14 @@
 
   {% if cv.summary %}
   <section>
-    <h2>Summary</h2>
+    <h2>{{ labels.summary }}</h2>
     <p>{{ cv.summary }}</p>
   </section>
   {% endif %}
 
   {% if cv.skills %}
   <section>
-    <h2>Skills</h2>
+    <h2>{{ labels.skills }}</h2>
     {% for group in cv.skills %}
     <p class="skill-row"><span class="skill-cat">{{ group.category }}:</span> {{ group['items'] | join(", ") }}</p>
     {% endfor %}
@@ -53,7 +53,7 @@
 
   {% if cv.experience %}
   <section>
-    <h2>Experience</h2>
+    <h2>{{ labels.experience }}</h2>
     {% for job in cv.experience %}
     <div class="entry">
       <h3>{{ job.title }}, {{ job.company }}</h3>
@@ -69,7 +69,7 @@
 
   {% if cv.projects %}
   <section>
-    <h2>Projects</h2>
+    <h2>{{ labels.projects }}</h2>
     {% for p in cv.projects %}
     <div class="entry">
       <h3>{{ p.name }}{% if p.url %} <span class="entry-link">| <a href="{{ p.url }}">{{ p.url | replace("https://", "") }}</a></span>{% endif %}</h3>
@@ -83,7 +83,7 @@
 
   {% if cv.education %}
   <section>
-    <h2>Education</h2>
+    <h2>{{ labels.education }}</h2>
     {% for e in cv.education %}
     <div class="entry">
       <h3>{{ e.degree }}, {{ e.institution }}</h3>
@@ -95,14 +95,14 @@
 
   {% if cv.certifications %}
   <section>
-    <h2>Certifications</h2>
+    <h2>{{ labels.certifications }}</h2>
     <ul>{% for c in cv.certifications %}<li>{{ c.name }}{% if c.issuer %}, {{ c.issuer }}{% endif %}</li>{% endfor %}</ul>
   </section>
   {% endif %}
 
   {% if cv.languages or cv.additional %}
   <section>
-    <h2>Languages{% if cv.additional %} and More{% endif %}</h2>
+    <h2>{{ labels.languages }}</h2>
     {% if cv.languages %}
     <p>{% for l in cv.languages %}{{ l.language }} ({{ l.proficiency }}){% if not loop.last %}, {% endif %}{% endfor %}</p>
     {% endif %}

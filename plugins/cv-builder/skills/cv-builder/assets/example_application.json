@@ -1,0 +1,81 @@
+{
+  "meta": {
+    "company": "Shipwise AG",
+    "position": "Senior Backend Engineer",
+    "job_url": "https://www.linkedin.com/jobs/view/1234567890/?trk=public_jobs",
+    "apply_url": "",
+    "allowed_numbers": []
+  },
+  "cv": {
+    "headline": "Senior Backend Engineer | Event-driven logistics systems",
+    "summary": "Backend engineer with 8 years in Python and Go, most of it on order and payment flows where a slow or lost event costs money. At Parcelfox I took the order monolith apart into Kafka services and got peak throughput from 600 to 2,000 orders per minute.",
+    "show_work_permit": true,
+    "show_availability": true,
+    "skills": [
+      {"category": "Languages", "items": ["Python", "Go", "SQL"]},
+      {"category": "Data and messaging", "items": ["Kafka", "PostgreSQL", "Redis"]},
+      {"category": "Cloud and delivery", "items": ["AWS", "Kubernetes", "Terraform"]}
+    ],
+    "experience": [
+      {
+        "company": "Parcelfox GmbH",
+        "title": "Senior Backend Engineer",
+        "location": "Berlin, Germany",
+        "start": "2021-03",
+        "end": null,
+        "bullets": [
+          "Split the order monolith into 6 event-driven services on Kafka; peak throughput went from 600 to 2,000 orders per minute.",
+          "Brought p95 checkout latency down from 900 ms to 320 ms by caching pricing lookups in Redis and batching writes.",
+          "Added contract tests between services. Integration incidents fell from about 9 to 2 per quarter.",
+          "Mentored 4 engineers, two of whom made senior within 18 months."
+        ],
+        "technologies": ["Python", "Go", "Kafka", "PostgreSQL", "Redis", "Kubernetes"]
+      },
+      {
+        "company": "Tilly Payments",
+        "title": "Backend Engineer",
+        "location": "Amsterdam, Netherlands",
+        "start": "2018-01",
+        "end": "2021-02",
+        "bullets": [
+          "Built the SEPA direct debit integration, which processed EUR 40M in its first year.",
+          "Rewrote nightly reconciliation in Go: 5 hours down to 35 minutes."
+        ],
+        "technologies": ["Go", "PostgreSQL", "RabbitMQ"]
+      }
+    ],
+    "projects": [
+      {
+        "name": "kafka-replay",
+        "url": "https://github.com/alex-morgan-example/kafka-replay",
+        "bullets": ["Open-source CLI that replays a time window of Kafka events into staging; 3 teams use it to reproduce incidents."],
+        "technologies": ["Go", "Kafka"]
+      }
+    ],
+    "education": [
+      {"degree": "BSc Computer Science", "institution": "University of Leeds", "start": "2013-09", "end": "2016-06", "grade": "First class"}
+    ],
+    "certifications": [
+      {"name": "AWS Certified Solutions Architect - Associate", "issuer": "Amazon Web Services"}
+    ],
+    "languages": [
+      {"language": "English", "proficiency": "Native"},
+      {"language": "German", "proficiency": "B2"}
+    ],
+    "additional": []
+  },
+  "letter": {
+    "date": "2026-12-01",
+    "city": "Berlin",
+    "recipient_lines": ["Shipwise AG", "Engineering Hiring Team"],
+    "subject": "Application: Senior Backend Engineer",
+    "salutation": "Dear Shipwise hiring team,",
+    "paragraphs": [
+      "Your posting says the dispatch platform needs to stay correct while order volume doubles. That is the problem I have spent the last four years on at Parcelfox.",
+      "There I split our order monolith into Kafka services and took peak throughput from 600 to 2,000 orders per minute. The harder part was keeping it correct: contract tests between services cut integration incidents from about 9 to 2 per quarter.",
+      "Before that I built SEPA direct debit at Tilly Payments, so I am used to systems where a duplicate event is real money.",
+      "I would like to talk about how you plan to scale dispatch next year."
+    ],
+    "closing": "Kind regards"
+  }
+}

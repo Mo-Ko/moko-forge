@@ -89,8 +89,9 @@ def main(argv: list[str] | None = None) -> int:
     import render
     import verify
     profile = json.loads(profile_path(cfg).read_text(encoding="utf-8"))
-    paths = render.render(app_dir, profile, cfg.get("market", "default"), cfg.get("photo"), cfg.get("city"))
-    report = verify.verify(app_dir, profile, stage="final")
+    paths = render.render(app_dir, profile, cfg.get("market", "default"), cfg.get("photo"),
+                          cfg.get("city"), cfg=cfg)
+    report = verify.verify(app_dir, profile, stage="final", cfg=cfg)
     (app_dir / "verify.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     verify.print_report(report)
     if not report["ok"]:

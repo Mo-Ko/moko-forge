@@ -6,7 +6,7 @@
   <meta name="author" content="{{ person.name }}" />
   <style>{{ css | safe }}</style>
 </head>
-<body class="letter">
+<body class="letter tpl-{{ template_name }}">
   <header class="sender">
     <p class="sender-name">{{ person.name }}</p>
     <p class="contact">

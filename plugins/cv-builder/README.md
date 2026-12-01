@@ -87,6 +87,24 @@ The gates in `scripts/verify.py`:
 PDFs are rendered by WeasyPrint as tagged PDFs from a single-column
 template, the layout ATS parsers handle best.
 
+## Templates
+
+Four built-in designs, all single column so ATS parsers read them in order:
+`classic` (default), `modern`, `minimal` (serif, no photo) and `compact`
+(aims for one page). Preview any of them with the fictional example profile:
+
+```
+python3 skills/cv-builder/scripts/templates.py preview modern
+```
+
+You can also bring your own: create a template in `~/job-hunt/templates/`
+by hand (`templates.py new mine --extends classic`), or give Claude a CV
+whose look you like and it rebuilds that design as a template. Your
+templates survive plugin updates. Every template must pass
+`templates.py check`, which rejects multi-column layouts and tables and
+reads the rendered PDF back as an ATS would. Switch the default with
+`configure.py --template <name>`, or use a different one for a single job.
+
 ## Markets
 
 - `default`: international English, no photo.

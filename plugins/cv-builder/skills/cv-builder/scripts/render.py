@@ -17,7 +17,8 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lib import ASSETS, ConfigMissing, load_config, profile_path, sanitize_filename  # noqa: E402
+from lib import (ConfigMissing, load_config, profile_path, sanitize_filename, selected_template,  # noqa: E402
+                 template_chain, template_css, template_labels, template_meta)
 
 MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 MONTHS_EN_LONG = ["January", "February", "March", "April", "May", "June", "July",
@@ -56,50 +57,64 @@ def letter_date(iso: str | None, market: str, city: str | None) -> str:
     return f"{city}, {text}" if city else text
 
 
-def build_env():
+def build_env(chain: list[Path]):
     from jinja2 import Environment, FileSystemLoader, select_autoescape
-    env = Environment(loader=FileSystemLoader(str(ASSETS)),
-                      autoescape=select_autoescape(["html", "j2"]),
-                      trim_blocks=True, lstrip_blocks=True)
-    return env
+    # Most specific template first: a custom cv.html.j2 overrides the base one.
+    return Environment(loader=FileSystemLoader([str(d) for d in chain]),
+                       autoescape=select_autoescape(["html", "j2"]),
+                       trim_blocks=True, lstrip_blocks=True)
 
 
-def render(app_dir: Path, profile: dict, market: str, photo: str | None = None,
-           city: str | None = None, pdf: bool = True) -> dict:
-    app = json.loads((app_dir / "application.json").read_text(encoding="utf-8"))
+def render_app(app: dict, out_dir: Path, profile: dict, market: str, photo: str | None = None,
+               city: str | None = None, pdf: bool = True, template: str | None = None,
+               cfg: dict | None = None) -> dict:
+    """Render an application dict into out_dir. Returns paths written."""
     meta, cv, letter = app["meta"], app["cv"], app.get("letter")
     person = profile["personal_info"]
     rules = MARKET_RULES[market]
+    name_t = template or selected_template(cfg, app)
+    chain = template_chain(name_t, cfg)
+    tmeta = template_meta(chain[0])
 
-    env = build_env()
+    env = build_env(chain)
     env.filters["range"] = lambda e: fmt_range(e.get("start"), e.get("end"), market)
-    css = (ASSETS / "styles.css").read_text(encoding="utf-8")
-    use_photo = bool(photo and rules["photo"] and cv.get("include_photo", True)
-                     and Path(photo).is_file())
+    use_photo = bool(photo and rules["photo"] and tmeta.get("photo", True)
+                     and cv.get("include_photo", True) and Path(photo).is_file())
     ctx = {"meta": meta, "cv": cv, "letter": letter, "person": person, "market": market,
-           "css": css, "photo_uri": Path(photo).resolve().as_uri() if use_photo else None,
+           "css": template_css(chain), "labels": template_labels(chain), "template_name": name_t,
+           "photo_uri": Path(photo).resolve().as_uri() if use_photo else None,
            "letter_date": letter_date((letter or {}).get("date"), market,
                                       (letter or {}).get("city") or city)}
 
     name = sanitize_filename(person["name"]).replace(" ", "_")
     company = sanitize_filename(meta["company"]).replace(" ", "_")
-    out = {}
+    out = {"template": name_t}
     docs = [("cv", "cv.html.j2", f"{name}_CV_{company}")]
     if letter:
         docs.append(("letter", "letter.html.j2", f"{name}_CoverLetter_{company}"))
+    out_dir.mkdir(parents=True, exist_ok=True)
     for key, tpl, stem in docs:
         html = env.get_template(tpl).render(**ctx)
-        html_path = app_dir / f"{stem}.html"
+        html_path = out_dir / f"{stem}.html"
         html_path.write_text(html, encoding="utf-8")
         out[f"{key}_html"] = str(html_path)
         if pdf:
             from weasyprint import HTML
-            pdf_path = app_dir / f"{stem}.pdf"
-            # pdf_tags gives a structure tree: screen readers and the better
-            # ATS parsers read headings and lists in order instead of guessing.
-            HTML(string=html, base_url=str(app_dir)).write_pdf(pdf_path, pdf_tags=True)
+            pdf_path = out_dir / f"{stem}.pdf"
+            # base_url is the template folder, so a custom template can ship
+            # its own fonts and images. pdf_tags gives a structure tree:
+            # screen readers and the better ATS parsers read headings and
+            # lists in order instead of guessing.
+            HTML(string=html, base_url=str(chain[0]) + "/").write_pdf(pdf_path, pdf_tags=True)
             out[f"{key}_pdf"] = str(pdf_path)
     return out
+
+
+def render(app_dir: Path, profile: dict, market: str, photo: str | None = None,
+           city: str | None = None, pdf: bool = True, template: str | None = None,
+           cfg: dict | None = None) -> dict:
+    app = json.loads((app_dir / "application.json").read_text(encoding="utf-8"))
+    return render_app(app, app_dir, profile, market, photo, city, pdf, template, cfg)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -108,6 +123,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--profile", type=Path)
     ap.add_argument("--market")
     ap.add_argument("--no-pdf", action="store_true")
+    ap.add_argument("--template", help="override the configured template for this render")
     args = ap.parse_args(argv)
 
     try:
@@ -120,7 +136,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     profile = json.loads(Path(prof).read_text(encoding="utf-8"))
     market = args.market or cfg.get("market", "default")
-    out = render(args.app_dir, profile, market, cfg.get("photo"), cfg.get("city"), pdf=not args.no_pdf)
+    out = render(args.app_dir, profile, market, cfg.get("photo"), cfg.get("city"),
+                 pdf=not args.no_pdf, template=args.template, cfg=cfg)
     print(json.dumps(out, indent=2))
     return 0
 

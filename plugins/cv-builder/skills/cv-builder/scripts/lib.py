@@ -12,6 +12,15 @@ from pathlib import Path
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 ASSETS = SKILL_DIR / "assets"
+BUILTIN_TEMPLATES = ASSETS / "templates"
+BASE_TEMPLATE = BUILTIN_TEMPLATES / "_base"
+DEFAULT_TEMPLATE = "classic"
+# Section labels the base template prints, in page order. A template can
+# rename them in template.json ("labels": {"summary": "Profile"}); the ATS
+# check then looks for the renamed headings.
+DEFAULT_LABELS = {"summary": "Summary", "skills": "Skills", "experience": "Experience",
+                  "projects": "Projects", "education": "Education",
+                  "certifications": "Certifications", "languages": "Languages"}
 
 # Override with CV_BUILDER_HOME so tests and second profiles never touch the
 # real config.
@@ -102,3 +111,79 @@ def application_dir(cfg: dict, company: str, position: str) -> Path:
     """Folder for one application: <workspace>/applications/<Company>_<Role>."""
     name = f"{sanitize_filename(company)}_{sanitize_filename(position)}"
     return workspace(cfg) / "applications" / name
+
+
+# --- templates -------------------------------------------------------------
+#
+# A template is a folder with template.json and styles.css, and optionally its
+# own cv.html.j2 / letter.html.j2 (anything missing comes from the template it
+# extends, then from _base). User templates live in <workspace>/templates/
+# and win over built-ins of the same name.
+
+class TemplateError(RuntimeError):
+    pass
+
+
+def user_templates_dir(cfg: dict | None) -> Path | None:
+    if not cfg or not cfg.get("workspace"):
+        return None
+    return workspace(cfg) / "templates"
+
+
+def find_template(name: str, cfg: dict | None = None) -> Path:
+    user = user_templates_dir(cfg)
+    for root in ([user] if user else []) + [BUILTIN_TEMPLATES]:
+        d = root / name
+        if (d / "template.json").is_file():
+            return d
+    raise TemplateError(f"Template {name!r} not found (built-ins: {', '.join(builtin_template_names())})")
+
+
+def template_meta(d: Path) -> dict:
+    return json.loads((d / "template.json").read_text(encoding="utf-8"))
+
+
+def template_chain(name: str, cfg: dict | None = None) -> list[Path]:
+    """[template, parent, ..., _base] following "extends"; most specific first."""
+    chain, seen = [], set()
+    while name:
+        if name in seen:
+            raise TemplateError(f"Template 'extends' loop at {name!r}")
+        seen.add(name)
+        d = find_template(name, cfg)
+        chain.append(d)
+        name = template_meta(d).get("extends")
+    return chain + [BASE_TEMPLATE]
+
+
+def template_css(chain: list[Path]) -> str:
+    """Parent styles first, so a child only needs to override what differs."""
+    parts = [(d / "styles.css").read_text(encoding="utf-8") for d in reversed(chain) if (d / "styles.css").is_file()]
+    return "\n\n".join(parts)
+
+
+def template_labels(chain: list[Path]) -> dict:
+    labels = dict(DEFAULT_LABELS)
+    for d in reversed(chain[:-1]):
+        labels.update(template_meta(d).get("labels") or {})
+    return labels
+
+
+def template_headings(chain: list[Path]) -> list[str]:
+    """Headings the ATS check expects, in order. A template with its own
+    cv.html.j2 and different section names declares them as "headings"."""
+    for d in chain[:-1]:
+        h = template_meta(d).get("headings")
+        if h:
+            return h
+    return list(template_labels(chain).values())
+
+
+def builtin_template_names() -> list[str]:
+    return sorted(p.name for p in BUILTIN_TEMPLATES.iterdir()
+                  if p.is_dir() and not p.name.startswith("_") and (p / "template.json").exists())
+
+
+def selected_template(cfg: dict | None, app: dict | None = None) -> str:
+    """Per-application override (meta.template) beats the configured default."""
+    return ((app or {}).get("meta") or {}).get("template") or (cfg or {}).get("template") or DEFAULT_TEMPLATE

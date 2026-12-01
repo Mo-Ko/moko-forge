@@ -23,7 +23,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lib import ConfigMissing, load_config, profile_path  # noqa: E402
+from lib import (DEFAULT_LABELS, ConfigMissing, load_config, profile_path, selected_template,  # noqa: E402
+                 template_chain, template_headings)
 
 # --- style -----------------------------------------------------------------
 
@@ -202,7 +203,6 @@ def check_facts(app: dict, profile: dict) -> tuple[list, list]:
 
 # --- ats -------------------------------------------------------------------
 
-CV_HEADINGS = ["SUMMARY", "SKILLS", "EXPERIENCE", "PROJECTS", "EDUCATION", "CERTIFICATIONS", "LANGUAGES"]
 BROKEN = re.compile("[�ﬀ-ﬆ]")  # replacement char, unmapped ligatures
 
 
@@ -212,7 +212,9 @@ def pdf_text(path: Path) -> tuple[str, int]:
     return "\n".join((p.extract_text() or "") for p in reader.pages), len(reader.pages)
 
 
-def check_ats(app_dir: Path, app: dict, profile: dict, job: dict | None) -> tuple[list, list, dict]:
+def check_ats(app_dir: Path, app: dict, profile: dict, job: dict | None,
+              headings: list[str] | None = None) -> tuple[list, list, dict]:
+    headings = headings or list(DEFAULT_LABELS.values())
     errors, warnings, metrics = [], [], {}
     cv_pdfs = sorted(app_dir.glob("*_CV_*.pdf"))
     letter_pdfs = sorted(app_dir.glob("*_CoverLetter_*.pdf"))
@@ -227,14 +229,20 @@ def check_ats(app_dir: Path, app: dict, profile: dict, job: dict | None) -> tupl
             errors.append(f"ats: {key} {person[key]!r} not extractable from the CV PDF")
     if BROKEN.search(text):
         errors.append("ats: broken glyphs or unmapped ligatures in extracted text (font problem)")
-    # Headings are matched as whole lines, so the word "experience" in a
-    # bullet does not count as the Experience heading.
-    lines = [ln.strip().upper() for ln in text.splitlines()]
-    found = [ln.split(" ")[0] for ln in lines if ln.split(" ")[0] in CV_HEADINGS and len(ln) < 30]
-    if found != [h for h in CV_HEADINGS if h in found]:
-        errors.append(f"ats: section headings extract out of order: {found}")
-    if "EXPERIENCE" not in found:
-        errors.append("ats: no Experience heading found in extracted text")
+    # Headings are matched as whole lines (case-insensitive, CSS may
+    # uppercase them), so the word "experience" in a bullet does not count.
+    wanted = [h.upper() for h in headings]
+    lines = [re.sub(r"\s+", " ", ln).strip().upper() for ln in text.splitlines()]
+    found = []
+    for ln in lines:
+        hit = next((h for h in wanted if ln == h or (ln.startswith(h) and len(ln) <= len(h) + 15)), None)
+        if hit and hit not in found:
+            found.append(hit)
+    if found != [h for h in wanted if h in found]:
+        errors.append(f"ats: section headings extract out of order: {found} (expected order {wanted})")
+    exp_label = next((h for h in wanted if "EXPERIENCE" in h or "WORK" in h or "EMPLOYMENT" in h), wanted[2] if len(wanted) > 2 else None)
+    if app.get("cv", {}).get("experience") and exp_label and exp_label not in found:
+        errors.append(f"ats: experience heading {exp_label!r} not found in extracted text")
     for e in app.get("cv", {}).get("experience", []):
         if norm(e.get("company")) not in norm(flat):
             errors.append(f"ats: employer {e.get('company')!r} missing from extracted text")
@@ -316,7 +324,8 @@ def job_verdict(job: dict) -> str | None:
 STAGES = ("job", "draft", "final")
 
 
-def verify(app_dir: Path, profile: dict | None = None, skip_ats: bool = False, stage: str | None = None) -> dict:
+def verify(app_dir: Path, profile: dict | None = None, skip_ats: bool = False, stage: str | None = None,
+           cfg: dict | None = None) -> dict:
     """stage: job = job.json only; draft = job + style + facts; final = everything."""
     stage = stage or ("draft" if skip_ats else "final")
     job_path = app_dir / "job.json"
@@ -338,7 +347,8 @@ def verify(app_dir: Path, profile: dict | None = None, skip_ats: bool = False, s
     errors += s_err + f_err
     warnings += s_warn + f_warn
     if stage == "final":
-        a_err, a_warn, metrics = check_ats(app_dir, app, profile or {}, job)
+        headings = template_headings(template_chain(selected_template(cfg, app), cfg))
+        a_err, a_warn, metrics = check_ats(app_dir, app, profile or {}, job, headings)
         errors += a_err
         warnings += a_warn
     return {"ok": not errors, "stage": stage, "errors": errors, "warnings": warnings, "metrics": metrics}
@@ -378,7 +388,11 @@ def main(argv: list[str] | None = None) -> int:
         except ConfigMissing as e:
             print(e, file=sys.stderr)
             return 1
-    report = verify(args.app_dir, profile, stage=stage)
+    try:
+        cfg = load_config()
+    except ConfigMissing:
+        cfg = None
+    report = verify(args.app_dir, profile, stage=stage, cfg=cfg)
     if args.json:
         print(json.dumps(report, indent=2, ensure_ascii=False))
     else:

@@ -1,6 +1,6 @@
 ---
 name: cv-builder
-description: Tailor a CV, cover letter and recruiter email to one specific job posting, using only facts from the user's own career profile, and render ATS-readable PDFs. Reads the hiring team behind the posting, picks a positioning angle, writes in a plain human voice, and verifies every employer, date, skill and number against the profile before handing over. Also builds the career profile from an existing CV or LinkedIn export, tracks applications in a CSV, and writes an interview prep and gap report. Use whenever someone wants to apply for a job: "tailor my CV for this job", "write a cover letter for this posting", "apply to this role", "here's a job link", "make my resume fit this JD", "Bewerbung schreiben", "Anschreiben für diese Stelle", or pastes a job description and asks what to send. Also use for "set up my career profile", "update my profile", "have I applied here before", or "prep me for this interview" when an application exists.
+description: Tailor a CV, cover letter and recruiter email to one specific job posting, using only facts from the user's own career profile, and render ATS-readable PDFs. Reads the hiring team behind the posting, picks a positioning angle, writes in a plain human voice, and verifies every employer, date, skill and number against the profile before handing over. Also builds the career profile from an existing CV or LinkedIn export, tracks applications in a CSV, and writes an interview prep and gap report. Use whenever someone wants to apply for a job: "tailor my CV for this job", "write a cover letter for this posting", "apply to this role", "here's a job link", "make my resume fit this JD", "Bewerbung schreiben", "Anschreiben für diese Stelle", or pastes a job description and asks what to send. Also use for "set up my career profile", "update my profile", "have I applied here before", "prep me for this interview" when an application exists, or "change my CV template" / "make it look like my old CV".
 ---
 
 # CV builder
@@ -37,6 +37,8 @@ as machine-made to the human who decides.
 - **Nothing is done until `verify.py` passes.** It checks style, facts and
   the PDF as an ATS sees it. Warnings may stay if they are deliberate;
   errors may not.
+- **Templates change the look, never the content, and stay single column.**
+  A template is usable only after `templates.py check` passes.
 - **The user sends, not you.** Never submit applications or send email on
   the user's behalf, even if a mail tool is connected. Draft only.
 
@@ -159,6 +161,13 @@ they know their history better than any profile.
 Later, `tracker.py status <url> applied|interview|offer|rejected` keeps the
 CSV current, and `tracker.py list` answers "where have I applied?".
 
+### Templates, any time
+
+"Show me other designs", "use the modern one for this", "make it look like
+my old CV": follow `references/templates.md`. A different template for one
+job is `meta.template` in its `application.json` plus a re-run of
+`finalize.py`; no content changes.
+
 ## References
 
 | File | Read when |
@@ -169,3 +178,4 @@ CSV current, and `tracker.py list` answers "where have I applied?".
 | `references/cv-writer.md` | step 3, every time |
 | `references/writing-style.md` | step 3, every time |
 | `references/markets.md` | step 3, the user's market section |
+| `references/templates.md` | choosing, previewing or building a CV template |

@@ -16,7 +16,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lib import CONFIG_PATH, MARKETS, ConfigMissing, load_config, save_config  # noqa: E402
+from lib import (CONFIG_PATH, DEFAULT_TEMPLATE, MARKETS, ConfigMissing, TemplateError,  # noqa: E402
+                 find_template, load_config, save_config)
 from tracker import ensure_tracker  # noqa: E402
 
 
@@ -26,6 +27,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--market", choices=MARKETS)
     ap.add_argument("--photo", help="path to a portrait, or 'none'")
     ap.add_argument("--city", help="city for the letter's date line, e.g. München")
+    ap.add_argument("--template", help="default CV template (see templates.py list)")
     ap.add_argument("--show", action="store_true", help="print the current config and exit")
     args = ap.parse_args(argv)
 
@@ -49,10 +51,19 @@ def main(argv: list[str] | None = None) -> int:
     cfg["market"] = args.market or cfg.get("market", "default")
     if args.city is not None:
         cfg["city"] = args.city
+    if args.template is not None:
+        try:
+            find_template(args.template, cfg)
+        except TemplateError as e:
+            print(e, file=sys.stderr)
+            return 1
+        cfg["template"] = args.template
+    cfg.setdefault("template", DEFAULT_TEMPLATE)
 
     ws = Path(cfg["workspace"])
     (ws / "profile").mkdir(parents=True, exist_ok=True)
     (ws / "applications").mkdir(parents=True, exist_ok=True)
+    (ws / "templates").mkdir(parents=True, exist_ok=True)
 
     if args.photo is not None:
         if args.photo.lower() == "none":
