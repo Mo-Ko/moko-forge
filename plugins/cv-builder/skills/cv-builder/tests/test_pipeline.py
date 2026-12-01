@@ -152,3 +152,14 @@ def test_update_prep_replaces_handwritten_section(tmp_path):
     finalize.update_prep(prep, f"{finalize.START}\nnew\n{finalize.END}")
     text = prep.read_text()
     assert "old numbers" not in text and "keep" in text and "new" in text
+
+
+def test_rerun_updates_score_but_keeps_status(ready_app, workspace):
+    pytest.importorskip("weasyprint")
+    csv_path = workspace / "applications.csv"
+    assert finalize.main([str(ready_app)]) == 0
+    tracker.set_status(csv_path, URL, "interview")
+    tracker.update(csv_path, url=URL, score="0.5")
+    assert finalize.main([str(ready_app)]) == 0
+    row = tracker.read_rows(csv_path)[0]
+    assert row["score"] == "1.0" and row["status"] == "interview"

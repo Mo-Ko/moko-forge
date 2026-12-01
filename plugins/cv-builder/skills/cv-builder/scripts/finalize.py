@@ -60,11 +60,13 @@ def track(csv_path: Path, app_dir: Path, meta: dict, job: dict, coverage) -> str
     url = meta.get("job_url") or job.get("job_url") or ""
     company, position = meta.get("company", ""), meta.get("position", "")
     score = "" if coverage is None else str(coverage)
-    if url and tracker.find(csv_path, url):
-        return "already tracked"
-    rows = tracker.read_rows(csv_path)
-    if any(r.get("folder") == str(app_dir) for r in rows):
-        return "already tracked"
+    known = (url and tracker.find(csv_path, url)) or any(
+        r.get("folder") == str(app_dir) for r in tracker.read_rows(csv_path))
+    if known:
+        # A re-run after fixes must not leave the first run's score behind;
+        # the status the user set (applied, interview...) is kept.
+        tracker.update(csv_path, url=url, folder=str(app_dir), score=score)
+        return "already tracked (score updated)"
     tracker.add(csv_path, company, position, url, score, str(app_dir))
     return "tracked"
 

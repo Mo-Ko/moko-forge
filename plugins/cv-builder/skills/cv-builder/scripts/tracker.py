@@ -102,13 +102,16 @@ def add(path: Path, company: str, position: str, url: str, score: str = "",
     return row
 
 
-def set_status(path: Path, url: str, status: str) -> bool:
+def update(path: Path, url: str = "", folder: str = "", **fields) -> bool:
+    """Set fields on the row matching url (normalized) or folder. True if a row changed."""
     rows = read_rows(path)
-    key = normalize_url(url)
+    key = normalize_url(url) if url else None
     hit = False
     for row in rows:
-        if row.get("url") and normalize_url(row["url"]) == key:
-            row["status"] = status
+        by_url = key and row.get("url") and normalize_url(row["url"]) == key
+        by_folder = folder and row.get("folder") == folder
+        if by_url or by_folder:
+            row.update({k: v for k, v in fields.items() if v is not None})
             hit = True
     if hit:
         with path.open("w", newline="", encoding="utf-8") as f:
@@ -116,6 +119,10 @@ def set_status(path: Path, url: str, status: str) -> bool:
             w.writeheader()
             w.writerows(safe_row(r) for r in rows)
     return hit
+
+
+def set_status(path: Path, url: str, status: str) -> bool:
+    return update(path, url=url, status=status)
 
 
 def main(argv: list[str] | None = None) -> int:
