@@ -171,5 +171,14 @@ caption language rather than declaring success.
 - German is the only non-English language wired end to end; other Piper
   languages need only a voice entry and a `verify.py` tell list.
 
+## Why there is no package.json
+
+`skills/demo-video/package.json` deliberately does not exist. An earlier copy
+pinned a puppeteer version whose Chrome build had never been downloaded, and
+the resulting launch failure was swallowed by a fallback path, producing a
+white palette for a dark website. The skill now resolves puppeteer from the
+project being filmed and falls back to any cached Chrome, so no dependency is
+declared here at all.
+
 Open work is tracked in the
 [repository issues](https://github.com/Mo-Ko/moko-forge/issues).

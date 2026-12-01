@@ -1,2 +1,4 @@
 #!/bin/sh
-exec "$(git rev-parse --show-toplevel)/scripts/leak-guard.sh" staged
+root="$(git rev-parse --show-toplevel)"
+python3 "$root/scripts/catalog.py" --check || exit 1
+exec "$root/scripts/leak-guard.sh" staged
