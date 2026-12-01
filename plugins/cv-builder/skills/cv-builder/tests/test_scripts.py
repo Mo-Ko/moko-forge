@@ -162,3 +162,25 @@ def test_pdf_roundtrip_passes_ats(app_dir, profile):
     assert report["metrics"]["cv_pages"] <= 2
     assert report["metrics"]["letter_pages"] == 1
     assert report["metrics"]["must_have_coverage"] == 1.0
+
+
+# --- tracker: CSV formula injection -----------------------------------------
+
+@pytest.mark.parametrize("evil", ["=HYPERLINK(\"http://x\",\"y\")", "+1+1", "-2+3", "@SUM(A1)",
+                                  "\tTab", "＝cmd|' /C calc'!A0"])
+def test_untrusted_cells_cannot_become_formulas(tmp_path, evil):
+    csv_path = tmp_path / "a.csv"
+    tracker.add(csv_path, evil, evil, "https://jobs.example.com/p/1")
+    row = tracker.read_rows(csv_path)[0]
+    assert row["company"] == "'" + evil and row["position"] == "'" + evil
+    # Rewriting via status keeps them neutralized and does not double-prefix.
+    tracker.set_status(csv_path, "https://jobs.example.com/p/1", "applied")
+    row = tracker.read_rows(csv_path)[0]
+    assert row["company"] == "'" + evil and row["status"] == "applied"
+
+
+def test_normal_cells_unchanged(tmp_path):
+    csv_path = tmp_path / "a.csv"
+    tracker.add(csv_path, "Acme GmbH", "Backend Engineer", "https://jobs.example.com/p/1", "0.89")
+    row = tracker.read_rows(csv_path)[0]
+    assert (row["company"], row["score"]) == ("Acme GmbH", "0.89")

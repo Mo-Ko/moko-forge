@@ -21,6 +21,21 @@ from lib import load_config, tracker_path  # noqa: E402
 FIELDS = ["date", "company", "position", "url", "score", "status", "folder"]
 DUPLICATE = 3
 
+# A cell starting with one of these is run as a formula by Excel, LibreOffice
+# and Google Sheets. Company and position come from job postings, which are
+# untrusted, so a posting named "=HYPERLINK(...)" must not become live when the
+# user opens applications.csv. Prefixing a quote makes the cell plain text.
+_FORMULA_START = ("=", "+", "-", "@", "\t", "\r", "\n", "\uff1d", "\uff0b", "\uff0d", "\uff20")
+
+
+def safe_cell(value) -> str:
+    text = "" if value is None else str(value)
+    return "'" + text if text.startswith(_FORMULA_START) else text
+
+
+def safe_row(row: dict) -> dict:
+    return {k: safe_cell(row.get(k, "")) for k in FIELDS}
+
 # Query parameters that identify a tracking click, not a job.
 _TRACKING = {"trk", "trackingid", "refid", "ref", "src", "source", "gclid", "fbclid",
              "eboffset", "lipi", "origin", "position", "pagenum"}
@@ -83,7 +98,7 @@ def add(path: Path, company: str, position: str, url: str, score: str = "",
     row = {"date": date.today().isoformat(), "company": company, "position": position,
            "url": url, "score": score, "status": status, "folder": folder}
     with path.open("a", newline="", encoding="utf-8") as f:
-        csv.DictWriter(f, fieldnames=FIELDS).writerow(row)
+        csv.DictWriter(f, fieldnames=FIELDS).writerow(safe_row(row))
     return row
 
 
@@ -99,7 +114,7 @@ def set_status(path: Path, url: str, status: str) -> bool:
         with path.open("w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=FIELDS)
             w.writeheader()
-            w.writerows(rows)
+            w.writerows(safe_row(r) for r in rows)
     return hit
 
 
