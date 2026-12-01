@@ -6,9 +6,11 @@ the hiring manager, and a private prep report with your gaps, a 60-second
 pitch and the questions you are likely to get.
 
 <!-- demo:start -->
-![The fact gate rejecting a typical AI-written draft: a fabricated 75% cost cut, a skill not in the profile, stock phrases and an em dash](media/fact-gate.png)
+![From a career of 11 roles, 14 projects and 46 skills, cv-builder picks what this job needs: 4 roles, 3 projects, 23 skills, and writes the summary for this team](media/picks-from-career.png)
 
-*The real check rejecting a typical AI draft. Every claim must exist in your own career profile.*
+*Give it your whole career once. For each job it picks the proof that job needs, and every line comes from your own history.*
+
+![The same career produces two different CVs for a backend role and a lead role](media/two-jobs-two-cvs.png)
 <!-- demo:end -->
 
 Most AI CV tools write confident text that invents what you cannot prove,
@@ -24,6 +26,8 @@ and it sounds like everyone else's. cv-builder is built the other way round:
   coverage is measured honestly.
 - **It sounds like you, not a model.** Stock phrases ("I am writing to
   express", "proven track record"), dashes and other AI tells are rejected.
+
+![A typical AI draft checked against your real history: invented numbers, skills you never had and stock phrases are struck out](media/ai-draft-checked.png)
 - **It tells you when not to apply.** If a hard requirement is missing, you
   get a skip verdict instead of four pages of spin.
 - **Scripts make every decision that has a right answer.** Duplicate check,
