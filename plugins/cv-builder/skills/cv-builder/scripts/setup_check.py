@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lib import CONFIG_PATH, DEFAULT_VENV  # noqa: E402
+from lib import CONFIG_PATH, DEFAULT_VENV, venv_python  # noqa: E402
 
 PIP_PACKAGES = ["weasyprint>=62", "jinja2>=3.1", "pypdf>=4"]
 IMPORT_CHECK = "import weasyprint, jinja2, pypdf; print(weasyprint.__version__)"
@@ -40,7 +40,7 @@ def pango_hint() -> str:
 
 
 def check(venv: Path) -> dict:
-    py = venv / ("Scripts/python.exe" if platform.system() == "Windows" else "bin/python")
+    py = venv_python(venv)
     state = {"venv": py.exists(), "python": str(py), "packages": False,
              "weasyprint": None, "error": None, "config": CONFIG_PATH.exists()}
     if state["venv"]:
@@ -72,13 +72,13 @@ def report(state: dict) -> list[str]:
 
 
 def install(venv: Path) -> int:
-    if not (venv / "bin" / "python").exists() and not (venv / "Scripts" / "python.exe").exists():
+    if not venv_python(venv).exists():
         print(f"Creating venv at {venv}")
         venv.parent.mkdir(parents=True, exist_ok=True)
         rc = subprocess.run([sys.executable, "-m", "venv", str(venv)]).returncode
         if rc:
             return rc
-    py = venv / ("Scripts/python.exe" if platform.system() == "Windows" else "bin/python")
+    py = venv_python(venv)
     return subprocess.run([str(py), "-m", "pip", "install", "-q", *PIP_PACKAGES]).returncode
 
 

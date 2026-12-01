@@ -122,4 +122,4 @@ Read the CV as the hiring manager profiled in `job.json`, in 30 seconds:
 - Do the CV and the letter sound like the same person? A polished letter
   next to a dry CV is a known AI tell.
 
-Then run the gate (SKILL.md step 5) and fix every error it reports.
+Then run `verify.py --stage draft` (SKILL.md step 3) and fix every error it reports.

@@ -6,8 +6,9 @@ writing a word of the CV.
 
 ## Getting the posting
 
-1. If the user gave a URL, run `tracker.py check <url>` first. On `DUPLICATE`,
-   tell the user when they applied and stop unless they say go on.
+1. The duplicate check is done by `new_application.py` (SKILL.md step 2),
+   not by you. On exit 3, tell the user when they applied and stop unless
+   they say go on.
 2. Fetch the URL. Company career pages, Greenhouse, Lever, Personio,
    SmartRecruiters, Workday and StepStone usually fetch fine.
 3. LinkedIn, Indeed and anything behind a login or consent wall usually do
@@ -87,6 +88,11 @@ not viable, however well it matches the posting.
   installs parse PDFs worst, so keep the layout plain.
 
 ## job.json shape
+
+`new_application.py` writes this skeleton; you fill it. `verify.py --stage job`
+checks it is complete: quoted evidence for every team inference, at least two
+vectors with risks and profile evidence (unless the verdict is skip), and a
+verdict starting with `apply`, `apply with caveats` or `skip`.
 
 ```json
 {

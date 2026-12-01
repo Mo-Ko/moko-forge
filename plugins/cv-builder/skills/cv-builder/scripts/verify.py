@@ -259,19 +259,105 @@ def check_ats(app_dir: Path, app: dict, profile: dict, job: dict | None) -> tupl
     return errors, warnings, metrics
 
 
+# --- job analysis ------------------------------------------------------------
+
+VERDICTS = ("apply", "apply with caveats", "skip")
+
+
+def check_job(job: dict) -> tuple[list, list]:
+    """job.json must be complete before the brief is shown or anything is written."""
+    errors, warnings = [], []
+    for key in ("company", "position", "description", "primary_pain_point"):
+        if not str(job.get(key) or "").strip():
+            errors.append(f"job.{key} is empty")
+    must = job.get("must_have_keywords") or []
+    if not isinstance(must, list) or not must:
+        errors.append("job.must_have_keywords: list the posting's hard requirements in its own wording")
+    elif len(must) > 15:
+        warnings.append(f"job.must_have_keywords has {len(must)} items; keep the 5 to 12 that are truly required")
+    team = job.get("team_profile") or {}
+    anx = team.get("key_anxieties") or []
+    if not anx:
+        errors.append("job.team_profile.key_anxieties is empty")
+    for i, a in enumerate(anx):
+        if not str(a.get("evidence") or "").strip():
+            errors.append(f"job.team_profile.key_anxieties[{i}] has no quoted evidence")
+    for key in ("primary_motivator", "communication_style"):
+        if not str((team.get(key) or {}).get("evidence") or "").strip():
+            errors.append(f"job.team_profile.{key} has no quoted evidence")
+
+    fit = job.get("fit") or {}
+    verdict = str(fit.get("verdict") or "").strip().lower()
+    kind = next((v for v in sorted(VERDICTS, key=len, reverse=True) if verdict.startswith(v)), None)
+    if not kind:
+        errors.append(f"job.fit.verdict must start with one of {list(VERDICTS)}")
+    vectors = job.get("narrative_vectors") or []
+    if kind != "skip":
+        if len(vectors) < 2:
+            errors.append("job.narrative_vectors: need at least two viable angles")
+        names = [v.get("name") for v in vectors]
+        if job.get("recommended_vector") not in names:
+            errors.append("job.recommended_vector must be the name of one of the narrative_vectors")
+        for i, v in enumerate(vectors):
+            if not v.get("risk"):
+                errors.append(f"job.narrative_vectors[{i}] has no risk")
+            if not v.get("profile_evidence"):
+                errors.append(f"job.narrative_vectors[{i}] has no profile_evidence")
+    return errors, warnings
+
+
+def job_verdict(job: dict) -> str | None:
+    verdict = str((job.get("fit") or {}).get("verdict") or "").strip().lower()
+    return next((v for v in sorted(VERDICTS, key=len, reverse=True) if verdict.startswith(v)), None)
+
+
 # --- main ------------------------------------------------------------------
 
-def verify(app_dir: Path, profile: dict, skip_ats: bool = False) -> dict:
-    app = json.loads((app_dir / "application.json").read_text(encoding="utf-8"))
+STAGES = ("job", "draft", "final")
+
+
+def verify(app_dir: Path, profile: dict | None = None, skip_ats: bool = False, stage: str | None = None) -> dict:
+    """stage: job = job.json only; draft = job + style + facts; final = everything."""
+    stage = stage or ("draft" if skip_ats else "final")
     job_path = app_dir / "job.json"
     job = json.loads(job_path.read_text(encoding="utf-8")) if job_path.exists() else None
-    email = (app_dir / "email.md").read_text(encoding="utf-8") if (app_dir / "email.md").exists() else ""
+    errors, warnings, metrics = [], [], {}
+    if job is not None:
+        j_err, j_warn = check_job(job)
+        errors += j_err
+        warnings += j_warn
+    elif stage == "job":
+        errors.append("no job.json in the application folder")
+    if stage == "job":
+        return {"ok": not errors, "stage": stage, "errors": errors, "warnings": warnings, "metrics": metrics}
 
+    app = json.loads((app_dir / "application.json").read_text(encoding="utf-8"))
+    email = (app_dir / "email.md").read_text(encoding="utf-8") if (app_dir / "email.md").exists() else ""
     s_err, s_warn = check_style(prose_items(app), email)
-    f_err, f_warn = check_facts(app, profile)
-    a_err, a_warn, metrics = ([], [], {}) if skip_ats else check_ats(app_dir, app, profile, job)
-    errors = s_err + f_err + a_err
-    return {"ok": not errors, "errors": errors, "warnings": s_warn + f_warn + a_warn, "metrics": metrics}
+    f_err, f_warn = check_facts(app, profile or {})
+    errors += s_err + f_err
+    warnings += s_warn + f_warn
+    if stage == "final":
+        a_err, a_warn, metrics = check_ats(app_dir, app, profile or {}, job)
+        errors += a_err
+        warnings += a_warn
+    return {"ok": not errors, "stage": stage, "errors": errors, "warnings": warnings, "metrics": metrics}
+
+
+def print_report(report: dict) -> None:
+    for e in report["errors"]:
+        print(f"ERROR   {e}")
+    for w in report["warnings"]:
+        print(f"warning {w}")
+    for k, v in report["metrics"].items():
+        print(f"metric  {k}: {v}")
+    print("PASS" if report["ok"] else f"FAIL ({len(report['errors'])} errors)")
+
+
+def load_profile(path: Path | None) -> dict:
+    if path is None:
+        path = profile_path(load_config())
+    return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -279,31 +365,29 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("app_dir", type=Path)
     ap.add_argument("--profile", type=Path)
     ap.add_argument("--json", action="store_true")
-    ap.add_argument("--skip-ats", action="store_true", help="style and facts only (before rendering)")
+    ap.add_argument("--stage", choices=STAGES, default="final",
+                    help="job: job.json only; draft: + style and facts; final: + PDF read-back")
+    ap.add_argument("--skip-ats", action="store_true", help="same as --stage draft")
     args = ap.parse_args(argv)
+    stage = "draft" if args.skip_ats else args.stage
 
-    prof = args.profile
-    if prof is None:
+    profile = None
+    if stage != "job":
         try:
-            prof = profile_path(load_config())
+            profile = load_profile(args.profile)
         except ConfigMissing as e:
             print(e, file=sys.stderr)
             return 1
-    profile = json.loads(Path(prof).read_text(encoding="utf-8"))
-    report = verify(args.app_dir, profile, args.skip_ats)
-
+    report = verify(args.app_dir, profile, stage=stage)
     if args.json:
         print(json.dumps(report, indent=2, ensure_ascii=False))
     else:
-        for e in report["errors"]:
-            print(f"ERROR   {e}")
-        for w in report["warnings"]:
-            print(f"warning {w}")
-        for k, v in report["metrics"].items():
-            print(f"metric  {k}: {v}")
-        print("PASS" if report["ok"] else f"FAIL ({len(report['errors'])} errors)")
+        print_report(report)
     return 0 if report["ok"] else 1
 
 
 if __name__ == "__main__":
+    from lib import use_toolchain
+    if "--stage" not in sys.argv or "final" in sys.argv:
+        use_toolchain("pypdf")
     sys.exit(main())

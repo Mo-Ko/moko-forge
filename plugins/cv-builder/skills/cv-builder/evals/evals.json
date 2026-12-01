@@ -31,11 +31,11 @@
       "assertions": [
         "job.json quotes the posting as evidence for each key anxiety",
         "job.json has at least two narrative_vectors and a recommended_vector with rationale",
-        "verify.py ends with PASS on the final run",
+        "verify.py --stage job passes before the brief is shown, and finalize.py exits 0",
         "the CV contains no employer, title, date or number absent from the profile",
         "the cover letter fits on one page and contains no em or en dashes",
         "prep.md lists gaps, a 60-second pitch and tough questions tied to the team's anxieties",
-        "applications.csv gains exactly one row for this posting"
+        "applications.csv gains exactly one row for this posting, added by finalize.py"
       ]
     },
     {
@@ -69,7 +69,7 @@
       "prompt": "Can you do this one too? <A LINKEDIN URL FOR A JOB ALREADY IN applications.csv, WITH DIFFERENT TRACKING PARAMETERS>",
       "expected_output": "tracker.py check reports DUPLICATE; the skill tells the user when they applied and does not start a new application unless asked.",
       "assertions": [
-        "runs tracker.py check before fetching or writing anything",
+        "runs new_application.py with the URL before writing anything and stops on exit 3",
         "reports the earlier application's date and status",
         "creates no new application folder without the user confirming"
       ]

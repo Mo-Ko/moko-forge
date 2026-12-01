@@ -126,4 +126,6 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    from lib import use_toolchain
+    use_toolchain("weasyprint", "jinja2")
     sys.exit(main())

@@ -17,13 +17,35 @@ ASSETS = SKILL_DIR / "assets"
 # real config.
 HOME = Path(os.environ.get("CV_BUILDER_HOME", Path.home() / ".cv-builder"))
 CONFIG_PATH = HOME / "config.json"
-DEFAULT_VENV = HOME / "venv"
+# The toolchain is shared by every profile, so it does not follow CV_BUILDER_HOME.
+DEFAULT_VENV = Path(os.environ.get("CV_BUILDER_VENV", Path.home() / ".cv-builder" / "venv"))
 
 MARKETS = ("default", "de")
 
 
 class ConfigMissing(RuntimeError):
     pass
+
+
+def venv_python(venv: Path = DEFAULT_VENV) -> Path:
+    return venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+
+
+def use_toolchain(*modules: str) -> None:
+    """Re-run the current script under the toolchain venv if `modules` are missing.
+
+    Lets every agent call `python3 scripts/x.py` without knowing where the venv
+    is; only the venv has WeasyPrint, Jinja2 and pypdf.
+    """
+    import importlib.util
+    import sys
+    if all(importlib.util.find_spec(m) for m in modules):
+        return
+    py = venv_python()
+    if py.exists() and Path(sys.executable).resolve() != py.resolve():
+        os.execv(str(py), [str(py), *sys.argv])
+    missing = [m for m in modules if not importlib.util.find_spec(m)]
+    sys.exit(f"Missing {', '.join(missing)}. Run: python3 {SKILL_DIR / 'scripts' / 'setup_check.py'} --install")
 
 
 def load_config() -> dict:

@@ -22,6 +22,30 @@ It is built around two ideas:
 /plugin install cv-builder@moko-forge
 ```
 
+### Other agents (Codex, Cursor, others)
+
+The skill itself is a standard `SKILL.md` folder plus plain Python scripts,
+so it is not tied to Claude Code. Only the `/plugin` installer is. Copy the
+skill folder instead:
+
+```bash
+git clone https://github.com/Mo-Ko/moko-forge
+# Codex: user skills (also read by Cursor)
+mkdir -p ~/.codex/skills && cp -R moko-forge/plugins/cv-builder/skills/cv-builder ~/.codex/skills/
+# Cursor only
+mkdir -p ~/.cursor/skills && cp -R moko-forge/plugins/cv-builder/skills/cv-builder ~/.cursor/skills/
+# Claude Code without the plugin system
+mkdir -p ~/.claude/skills && cp -R moko-forge/plugins/cv-builder/skills/cv-builder ~/.claude/skills/
+```
+
+Recent Codex versions also read `~/.agents/skills/`; Cursor also loads
+skills from `~/.claude/skills/` and `~/.codex/skills/`, so one copy can
+serve several agents. For any other agent, point it at `SKILL.md` (for
+example from `AGENTS.md`). Every script is run as `python3 <skill>/scripts/x.py`
+and switches into the toolchain venv itself, so no agent-specific setup is
+needed. The skill was developed and evaluated with Claude; output quality
+with other models has not been measured.
+
 Then just ask: *"tailor my CV for this job"* with a link or the posting text.
 The first run asks where to keep your files and which job market you apply
 in, sets up a small Python toolchain (with your consent), and builds your
@@ -36,13 +60,23 @@ profile.
   <Name>_CV_<Company>.pdf/.html
   <Name>_CoverLetter_<Company>.pdf/.html
   email.md
-  prep.md                        for you, not the employer
+  prep.md                        for you, not the employer (gaps, pitch, questions)
+  verify.json                    the gate report
 ~/job-hunt/applications.csv      one row per application, duplicate check
 ```
 
 ## Checks before anything is handed over
 
-`scripts/verify.py` runs three gates:
+Every decision with a right answer is made by a script, not the model:
+
+| Script | Decides |
+|---|---|
+| `new_application.py` | duplicate posting (LinkedIn-aware), folder name, job.json skeleton |
+| `verify.py --stage job` | the job analysis is complete and evidenced before anything is written |
+| `verify.py --stage draft` | style and facts, before rendering |
+| `finalize.py` | renders, runs every gate, writes measured results into prep.md, tracks only on pass |
+
+The gates in `scripts/verify.py`:
 
 | Gate | Catches |
 |---|---|

@@ -42,9 +42,20 @@ as machine-made to the human who decides.
 
 ## Paths
 
-`<skill>` is this skill's directory. `<py>` is the toolchain python,
-`~/.cv-builder/venv/bin/python`; `setup_check.py` and `configure.py` run on
-plain `python3`. Config lives at `~/.cv-builder/config.json`.
+`<skill>` is the directory containing this SKILL.md (in any agent: Claude
+Code, Codex, Cursor or another). Every script runs as
+`python3 <skill>/scripts/<name>.py`; scripts that need the PDF toolchain
+switch themselves into `~/.cv-builder/venv`. Config lives at
+`~/.cv-builder/config.json`.
+
+## Who decides what
+
+Scripts make every decision that has a right answer: duplicate detection,
+folder names, which fields are complete, date formats, page counts, keyword
+coverage, whether a fact is in the profile, whether to track. You make the
+judgement calls: reading the posting and the team, choosing the angle,
+writing, and fixing what the gates report. Never redo a script's decision
+by hand, and never skip a gate because the output looks fine.
 
 ## Workflow
 
@@ -65,49 +76,47 @@ If `<workspace>/profile/career_profile.json` is missing, build it now with
 pasted in passing; turn it into the profile first, so the next application
 gets the same facts.
 
-### 2. Analyse the job
+### 2. Start the application and analyse the job
 
-Read `references/job-analysis.md`, then:
+Fetch the posting (see `references/job-analysis.md` for login-walled
+sites), save the text to a temporary file, then:
 
 ```bash
-python3 <skill>/scripts/tracker.py check "<url>"     # exit 3 = already applied
+python3 <skill>/scripts/new_application.py --company "<C>" --position "<P>" \
+    --url "<url>" --posting-file <saved posting>
 ```
 
-Create `<workspace>/applications/<Company>_<Role>/` (sanitize both parts;
-`_2` suffix if it exists for a different posting) and write `job.json`.
+Exit 3 means the user already has this posting in `applications.csv`: tell
+them when and with what status, and continue only if they ask (`--force`).
+Otherwise it prints `app_dir`, with `posting.*` and a `job.json` skeleton
+inside. Fill `job.json` following `references/job-analysis.md`, then:
 
-Then **stop and show the user** a short brief: the team's main anxieties,
-the recommended angle and the runner-up, the strongest matches, the gaps,
-and your verdict (apply / apply with caveats / skip). This is the cheapest
-point to correct a misread. Continue when they agree, or straight away if
-they asked for a finished application in one go.
+```bash
+python3 <skill>/scripts/verify.py <app_dir> --stage job
+```
+
+Fix until `PASS`, then **stop and show the user** a short brief: the team's
+main anxieties, the recommended angle and the runner-up, the strongest
+matches, the gaps, and the verdict. On `skip`, stop there and explain why.
+This is the cheapest point to correct a misread. Continue when they agree,
+or straight away if they asked for a finished application in one go.
 
 ### 3. Write
 
 Read `references/cv-writer.md`, `references/writing-style.md` and the
 user's market section in `references/markets.md`. Write `application.json`
-and `email.md` into the application folder. The example at
-`<skill>/tests/fixtures/app_ok/application.json` shows the exact shape.
-
-### 4. Render and verify
+and `email.md` into `app_dir`. `<skill>/tests/fixtures/app_ok/` has a
+complete example of every file. Then the fast check:
 
 ```bash
-<py> <skill>/scripts/verify.py <app_dir> --skip-ats   # style + facts, fast
-<py> <skill>/scripts/render.py <app_dir>               # HTML + tagged PDF
-<py> <skill>/scripts/verify.py <app_dir>               # everything, incl. PDF read-back
+python3 <skill>/scripts/verify.py <app_dir> --stage draft    # job + style + facts
 ```
 
-Fix every error and re-run until `PASS`. Typical fixes: rewrite a sentence
-with a dash; remove a number the profile does not contain (or ask the user
-for it); cut bullets when the CV runs long or the letter spills onto page 2.
-For must-have keywords reported missing: add them only where the profile
-supports them; otherwise they belong in the prep report as gaps.
+Fix every error. Typical fixes: rewrite a sentence with a dash; remove a
+number the profile does not contain (or ask the user for it); replace a
+skill the profile does not list.
 
-Look at the PDFs before handing over, not just the report: render page
-images (macOS: `qlmanage -t -s 1400 -o <dir> <pdf>`) and check for awkward
-breaks, a lonely heading at the bottom of page 1, or a cramped header.
-
-### 5. Prep report
+### 4. Prep report
 
 Write `<app_dir>/prep.md` for the user (not for the employer):
 
@@ -120,14 +129,28 @@ Write `<app_dir>/prep.md` for the user (not for the employer):
 - **Tell me about yourself:** a 60-second spoken pitch in the hook's terms.
 - **Likely tough questions:** 3 to 5, aimed at the team's anxieties, each with
   the profile evidence to answer from.
-- **Verify results:** keyword coverage and any remaining warnings.
 
-### 6. Track and hand over
+Do not write verify numbers into it; finalize adds them.
+
+### 5. Finalize
 
 ```bash
-python3 <skill>/scripts/tracker.py add --company "<C>" --position "<P>" \
-    --url "<url>" --folder "<app_dir>"
+python3 <skill>/scripts/finalize.py <app_dir>
 ```
+
+Renders the PDFs, runs every gate including the PDF read-back, saves
+`verify.json`, writes the measured results into `prep.md`, and adds the
+`applications.csv` row. It refuses (exit 1, nothing tracked) while any
+error remains: fix and re-run. Must-have keywords reported missing are added
+only where the profile supports them; otherwise they stay as gaps in
+`prep.md`. If the CV runs long or the letter spills onto page 2, cut bullets.
+
+Look at the PDFs before handing over, not just the report: render page
+images (macOS: `qlmanage -t -s 1400 -o <dir> <pdf>`; elsewhere any PDF
+viewer) and check for awkward breaks, a lonely heading at the bottom of a
+page, or a cramped header.
+
+### 6. Hand over
 
 Tell the user where the files are, the one-line angle, keyword coverage,
 and the top open question. Remind them to read the CV once before sending;

@@ -1,7 +1,8 @@
 # First-time setup
 
 Runs once, when `configure.py --show` reports no config. Keep it to one
-round of questions; use the AskUserQuestion tool if it is available.
+round of questions: use the agent's structured question tool if it has one
+(AskUserQuestion in Claude Code), otherwise ask in one chat message.
 
 ## 1. Toolchain
 
