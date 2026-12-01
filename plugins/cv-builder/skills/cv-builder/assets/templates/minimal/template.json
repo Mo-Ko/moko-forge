@@ -1,0 +1,7 @@
+{
+  "name": "minimal",
+  "extends": "classic",
+  "description": "Black and grey serif, centred name, no photo, no colour. Reads well in the UK, US and in conservative industries.",
+  "photo": false,
+  "labels": {"summary": "Profile"}
+}

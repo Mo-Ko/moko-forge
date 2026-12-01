@@ -1,0 +1,95 @@
+{
+  "$comment": "Fictional candidate. Shows the career_profile.json shape; see references/profile-schema.md.",
+  "personal_info": {
+    "name": "Alex Morgan",
+    "email": "alex.morgan@example.com",
+    "phone": "+49 151 00000000",
+    "location": "Berlin, Germany",
+    "linkedin": "https://www.linkedin.com/in/alex-morgan-example",
+    "github": "https://github.com/alex-morgan-example",
+    "website": "",
+    "work_authorization": "EU Blue Card, no sponsorship needed",
+    "availability": "3 months notice"
+  },
+  "career_summary": {
+    "title": "Senior Backend Engineer",
+    "overview": "Backend engineer with 8 years building payment and logistics platforms in Python and Go. Led the move of a monolith to event-driven services handling 2,000 orders per minute.",
+    "keywords": ["Python", "Go", "Kafka", "PostgreSQL", "Kubernetes", "AWS", "Event-driven architecture"]
+  },
+  "skills": [
+    {"category": "Languages", "keywords": ["Python", "Go", "SQL", "TypeScript"]},
+    {"category": "Data and messaging", "keywords": ["PostgreSQL", "Redis", "Kafka", "RabbitMQ"]},
+    {"category": "Cloud and delivery", "keywords": ["AWS", "Kubernetes", "Terraform", "GitHub Actions", "Datadog"]},
+    {"category": "Practices", "keywords": ["Domain-driven design", "Event-driven architecture", "Code review", "Mentoring", "On-call"]}
+  ],
+  "experience": [
+    {
+      "company": "Parcelfox GmbH",
+      "title": "Senior Backend Engineer",
+      "start": "2021-03",
+      "end": null,
+      "location": "Berlin, Germany",
+      "summary": "Logistics platform, 140 engineers. Owner of the order and dispatch domain.",
+      "responsibilities": [
+        "Split the order monolith into 6 event-driven services on Kafka, raising peak throughput from 600 to 2,000 orders per minute.",
+        "Cut p95 checkout latency from 900 ms to 320 ms by moving pricing lookups to Redis and batching database writes.",
+        "Introduced contract tests between services, which dropped integration incidents from about 9 to 2 per quarter.",
+        "Mentored 4 engineers; two were promoted to senior within 18 months."
+      ],
+      "technologies": ["Python", "Go", "Kafka", "PostgreSQL", "Redis", "Kubernetes", "AWS"]
+    },
+    {
+      "company": "Tilly Payments",
+      "title": "Backend Engineer",
+      "start": "2018-01",
+      "end": "2021-02",
+      "location": "Amsterdam, Netherlands",
+      "summary": "Payments startup, Series B.",
+      "responsibilities": [
+        "Built the SEPA direct debit integration that processed EUR 40M in the first year.",
+        "Rewrote the reconciliation job in Go, reducing nightly runtime from 5 hours to 35 minutes.",
+        "Ran the on-call rotation for the payments team and wrote the incident runbooks."
+      ],
+      "technologies": ["Python", "Go", "PostgreSQL", "RabbitMQ", "AWS", "Terraform"]
+    },
+    {
+      "company": "Northwind Consulting",
+      "title": "Software Developer",
+      "start": "2016-07",
+      "end": "2017-12",
+      "location": "Manchester, UK",
+      "summary": "Client projects for retail and insurance.",
+      "responsibilities": [
+        "Delivered 3 internal tools for retail clients in Python and TypeScript.",
+        "Wrote SQL reporting that replaced a manual weekly spreadsheet process."
+      ],
+      "technologies": ["Python", "TypeScript", "SQL"]
+    }
+  ],
+  "education": [
+    {"institution": "University of Leeds", "degree": "BSc Computer Science", "start": "2013-09", "end": "2016-06", "grade": "First class"}
+  ],
+  "certifications": [
+    {"name": "AWS Certified Solutions Architect - Associate", "institution": "Amazon Web Services"}
+  ],
+  "projects": [
+    {
+      "project_name": "kafka-replay",
+      "project_url": "https://github.com/alex-morgan-example/kafka-replay",
+      "tools": ["Go", "Kafka"],
+      "description": "Open-source CLI to replay a time window of Kafka events into a staging topic.",
+      "impact_results": "Used by 3 teams at Parcelfox for incident reproduction; 120 GitHub stars.",
+      "responsibilities": ["Designed the offset-by-timestamp lookup and rate limiting."],
+      "keywords": ["Kafka", "Go", "Open source"]
+    }
+  ],
+  "languages": [
+    {"language": "English", "proficiency": "Native"},
+    {"language": "German", "proficiency": "B2"}
+  ],
+  "additional_sections": {
+    "awards": [],
+    "volunteering": ["Coach at a local coding bootcamp for career changers"]
+  },
+  "pending_questions": []
+}

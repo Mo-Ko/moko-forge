@@ -1,0 +1,14 @@
+/* modern: overrides classic. */
+:root { --brand: #0f766e; --ink: #1f2933; --muted: #52606d; --tint: #eef6f5; }
+html { font-family: "Inter", "Helvetica Neue", "Segoe UI", Arial, sans-serif; font-size: 10.3pt; }
+.masthead { background: var(--tint); border-bottom: none; border-left: 4pt solid var(--brand);
+  padding: 10px 12px; margin-bottom: 12px; }
+h1 { font-size: 21pt; color: var(--ink); letter-spacing: -0.2pt; }
+.headline { color: var(--brand); font-weight: 600; }
+h2 { text-transform: none; letter-spacing: 0; font-size: 12.5pt; color: var(--ink);
+  border-bottom: none; border-left: 3pt solid var(--brand); padding-left: 6px; margin-bottom: 6px; }
+section { margin-bottom: 11px; }
+.entry h3 { color: var(--ink); }
+.skill-cat { color: var(--brand); }
+.letter .sender { background: var(--tint); border-bottom: none; border-left: 4pt solid var(--brand); padding: 8px 12px; }
+.letter .sender-name { color: var(--ink); }

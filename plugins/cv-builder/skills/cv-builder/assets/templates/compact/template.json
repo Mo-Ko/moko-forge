@@ -1,0 +1,6 @@
+{
+  "name": "compact",
+  "extends": "classic",
+  "description": "Dense layout aimed at one page: smaller type, tighter spacing, inline tech lines. For early-career CVs or when two pages is too many.",
+  "photo": false
+}

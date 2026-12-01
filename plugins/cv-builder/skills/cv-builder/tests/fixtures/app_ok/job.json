@@ -1,0 +1,24 @@
+{
+  "company": "Shipwise AG",
+  "position": "Senior Backend Engineer",
+  "location": "Berlin",
+  "job_url": "https://www.linkedin.com/jobs/view/1234567890/?trk=public_jobs",
+  "description": "Shipwise is doubling order volume next year. You will own the dispatch platform (Python, Kafka, PostgreSQL, Kubernetes) and keep it correct under load. Go and Terraform are a plus.",
+  "must_have_keywords": ["Python", "Kafka", "PostgreSQL", "Kubernetes"],
+  "nice_to_have_keywords": ["Go", "Terraform"],
+  "hidden_requirements": [{"skill": "On-call ownership", "clue": "\"own the dispatch platform\""}],
+  "competency_pillars": ["Event-driven backend", "Correctness under load"],
+  "primary_pain_point": "Keeping dispatch correct while order volume doubles.",
+  "team_profile": {
+    "primary_motivator": {"value": "Growth without incidents", "evidence": "\"doubling order volume next year\""},
+    "key_anxieties": [{"value": "Lost or duplicated events at scale", "evidence": "\"keep it correct under load\""}],
+    "communication_style": {"value": "Data-driven", "evidence": "\"doubling order volume\""}
+  },
+  "narrative_vectors": [
+    {"name": "Correctness at scale", "hook": "Scaled order flow without losing events.", "profile_evidence": ["Parcelfox Kafka split, contract tests"], "risk": "Little Kubernetes ownership shown"},
+    {"name": "Payments-grade engineer", "hook": "Built systems where a duplicate is money.", "profile_evidence": ["Tilly SEPA"], "risk": "Older role"}
+  ],
+  "recommended_vector": "Correctness at scale",
+  "recommendation_rationale": "Matches the pain point directly.",
+  "fit": {"strong": ["Python", "Kafka"], "gaps": [], "verdict": "Apply"}
+}

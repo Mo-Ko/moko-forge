@@ -1,0 +1,6 @@
+{
+  "name": "modern",
+  "extends": "classic",
+  "description": "Tinted header band, teal accent bar on headings, roomier spacing. Good for product and startup roles.",
+  "photo": true
+}

@@ -8,3 +8,7 @@ __pycache__/
 # Workspaces the skill writes to live outside any repo, but guard anyway.
 out/
 demo-video-workspace/
+
+# cv-builder: real-profile evals and generated applications never belong here.
+plugins/cv-builder/skills/cv-builder/evals/private/
+.pytest_cache/

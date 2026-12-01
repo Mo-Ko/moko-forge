@@ -14,6 +14,15 @@
       },
       "category": "productivity",
       "source": "./plugins/demo-video"
+    },
+    {
+      "name": "cv-builder",
+      "description": "Tailor a CV, cover letter and recruiter email to one job posting using only facts from your own career profile. Reads the hiring team, picks a positioning angle, writes in a plain human voice, renders ATS-readable PDFs, and verifies every claim before handing over.",
+      "author": {
+        "name": "Mohsin Kokab"
+      },
+      "category": "productivity",
+      "source": "./plugins/cv-builder"
     }
   ]
 }

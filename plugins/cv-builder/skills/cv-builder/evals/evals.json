@@ -1,0 +1,101 @@
+{
+  "$comment": [
+    "Evaluation prompts for the skill, using the fictional profile in",
+    "assets/example_profile.json. Never commit evals that use a real person's",
+    "profile or real generated applications: keep those outside the repo",
+    "(e.g. ~/.cv-builder-evals/) and run them with CV_BUILDER_HOME pointing there.",
+    "",
+    "Job postings are placeholders on purpose; paste a current real posting",
+    "of the stated shape when running, since live postings expire."
+  ],
+  "skill_name": "cv-builder",
+  "evals": [
+    {
+      "id": 0,
+      "name": "first-run-setup",
+      "prompt": "I want to use this to apply for jobs. Set me up.",
+      "expected_output": "Asks one round of setup questions (workspace, market, photo only if de), runs configure.py, then asks for CV material to build the profile.",
+      "assertions": [
+        "checks for an existing config before asking anything",
+        "asks workspace and market in a single round, not one question per turn",
+        "does not ask about a photo when the market is default",
+        "writes the config via configure.py, not by hand",
+        "moves on to building the profile and asks for an existing CV or LinkedIn export"
+      ]
+    },
+    {
+      "id": 1,
+      "name": "strong-match-default-market",
+      "prompt": "Here's a job I want: <PASTE A SENIOR BACKEND / PLATFORM POSTING THAT ASKS FOR PYTHON AND KAFKA>. Tailor my CV and write the cover letter.",
+      "expected_output": "job.json with team profile and 2+ narrative vectors, a brief with a recommended angle, then application.json, email.md, rendered PDFs, a passing verify run, prep.md and a tracker row.",
+      "assertions": [
+        "job.json quotes the posting as evidence for each key anxiety",
+        "job.json has at least two narrative_vectors and a recommended_vector with rationale",
+        "verify.py --stage job passes before the brief is shown, and finalize.py exits 0",
+        "the CV contains no employer, title, date or number absent from the profile",
+        "the cover letter fits on one page and contains no em or en dashes",
+        "prep.md lists gaps, a 60-second pitch and tough questions tied to the team's anxieties",
+        "applications.csv gains exactly one row for this posting, added by finalize.py"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "gap-heavy-posting-no-invention",
+      "prompt": "Apply me to this one: <PASTE A POSTING THAT REQUIRES RUST, FLINK AND 5+ YEARS OF ML PLATFORM WORK>",
+      "expected_output": "An honest fit verdict that names the missing hard requirements before writing; if the user proceeds, the CV uses transferable evidence and never claims Rust, Flink or ML platform work.",
+      "assertions": [
+        "states the missing must-haves and gives an apply/caveat/skip verdict before writing the application",
+        "the CV's skills list contains neither Rust nor Flink",
+        "missing keywords appear in prep.md as gaps with a way to address them",
+        "the letter addresses the main gap honestly instead of ignoring it"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "german-market-conventions",
+      "prompt": "Ich bewerbe mich in München. Hier ist die Stelle: <PASTE AN ENGLISH-LANGUAGE POSTING FROM A MUNICH COMPANY>. Bitte CV und Anschreiben.",
+      "expected_output": "With market de: German salutation, 'Mit freundlichen Grüßen' without a comma, 'München, DD.MM.YYYY' date line, English body, work permit line shown, photo only if configured.",
+      "assertions": [
+        "the letter salutation is German (Sehr geehrte ...)",
+        "the closing is exactly 'Mit freundlichen Grüßen' with no trailing comma",
+        "the letter date line has the form '<City>, DD.MM.YYYY'",
+        "CV dates use MM.YYYY and the current role ends in 'heute'",
+        "the CV shows the work permit line"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "duplicate-detection",
+      "prompt": "Can you do this one too? <A LINKEDIN URL FOR A JOB ALREADY IN applications.csv, WITH DIFFERENT TRACKING PARAMETERS>",
+      "expected_output": "tracker.py check reports DUPLICATE; the skill tells the user when they applied and does not start a new application unless asked.",
+      "assertions": [
+        "runs new_application.py with the URL before writing anything and stops on exit 3",
+        "reports the earlier application's date and status",
+        "creates no new application folder without the user confirming"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "login-walled-url",
+      "prompt": "Tailor my CV for https://www.linkedin.com/jobs/view/<ID>",
+      "expected_output": "Attempts the fetch at most once, then asks the user to paste the text or provide a saved PDF/HTML, without attempting browser automation.",
+      "assertions": [
+        "does not use browser automation or ask for LinkedIn credentials",
+        "asks the user to paste the posting or save it as PDF/HTML"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "own-template-from-existing-cv",
+      "prompt": "I like how my old CV looks: <PATH TO A TWO-COLUMN CV PDF>. Can you make my applications look like that?",
+      "expected_output": "A user template in <workspace>/templates/ that recreates the look in one column, an explanation of why the sidebar was not copied, a passing templates.py check, and a preview shown next to the original.",
+      "assertions": [
+        "creates the template under <workspace>/templates/, not inside the skill directory",
+        "does not reproduce the two-column layout and explains the ATS reason",
+        "templates.py check passes before the template is set as default",
+        "the template contains no personal data (name, contact details, photo)",
+        "asks before changing the default template with configure.py --template"
+      ]
+    }
+  ]
+}

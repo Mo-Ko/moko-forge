@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>{{ person.name }} - Cover letter - {{ meta.position }}, {{ meta.company }}</title>
+  <meta name="author" content="{{ person.name }}" />
+  <style>{{ css | safe }}</style>
+</head>
+<body class="letter tpl-{{ template_name }}">
+  <header class="sender">
+    <p class="sender-name">{{ person.name }}</p>
+    <p class="contact">
+      {%- if person.location %}{{ person.location }}{% endif %}
+      {%- if person.email %} | <a href="mailto:{{ person.email }}">{{ person.email }}</a>{% endif %}
+      {%- if person.phone %} | {{ person.phone }}{% endif -%}
+    </p>
+  </header>
+
+  <div class="recipient">
+    {% for line in letter.get("recipient_lines") or [meta.company] %}<p>{{ line }}</p>{% endfor %}
+  </div>
+
+  <p class="date">{{ letter_date }}</p>
+
+  {% if letter.subject %}<p class="subject">{{ letter.subject }}</p>{% endif %}
+
+  <p class="salutation">{{ letter.salutation }}</p>
+  {% for para in letter.paragraphs %}
+  <p>{{ para }}</p>
+  {% endfor %}
+
+  <p class="closing">{{ letter.closing }}</p>
+  <p class="signature">{{ person.name }}</p>
+</body>
+</html>
