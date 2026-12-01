@@ -6,6 +6,9 @@ the hiring manager, and a private prep report with your gaps, a 60-second
 pitch and the questions you are likely to get.
 
 <!-- demo:start -->
+![The fact gate rejecting a typical AI-written draft: a fabricated 75% cost cut, a skill not in the profile, stock phrases and an em dash](media/fact-gate.png)
+
+*The real check rejecting a typical AI draft. Every claim must exist in your own career profile.*
 <!-- demo:end -->
 
 Most AI CV tools write confident text that invents what you cannot prove,
@@ -123,6 +126,8 @@ What `verify.py` catches:
 | Style | em/en dashes, stock phrases, placeholders, emoji, repeated bullet openers, overused verbs |
 | Facts | employers, titles, dates, degrees, certificates, language levels, skills and numbers that are not in your profile |
 | ATS | reads the PDF back as text: name and email extractable, sections in order, no broken glyphs, CV length, one-page letter, must-have keyword coverage |
+
+![Left: the rendered CV. Right: the text an ATS extracts from the PDF, in reading order, with every must-have keyword from the posting found](media/ats-read-back.png)
 
 ## Templates
 
