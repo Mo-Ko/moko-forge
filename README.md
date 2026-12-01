@@ -164,7 +164,7 @@ on every push as the last net. See `.gitleaks.toml` and
 ## Dependency licences
 
 Nothing is vendored here. Plugins install their tools onto your machine and
-invoke them, which is why this repository can carry a permissive licence while
+invoke them, which is why this repository can carry a permissive licence ([MIT](LICENSE)) while
 some of the tools it calls are copyleft.
 
 | Permissive | |
