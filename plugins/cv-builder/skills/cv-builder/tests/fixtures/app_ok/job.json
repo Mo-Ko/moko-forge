@@ -1,0 +1,6 @@
+{
+  "company": "Shipwise AG",
+  "position": "Senior Backend Engineer",
+  "must_have_keywords": ["Python", "Kafka", "PostgreSQL", "Kubernetes"],
+  "nice_to_have_keywords": ["Go", "Terraform"]
+}

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>{{ person.name }} - CV - {{ meta.position }}, {{ meta.company }}</title>
+  <meta name="author" content="{{ person.name }}" />
+  <meta name="description" content="CV for {{ meta.position }} at {{ meta.company }}" />
+  <style>{{ css | safe }}</style>
+</head>
+<body class="cv">
+  <header class="masthead">
+    {# Text before the photo in source order: parsers read the name first. #}
+    <div class="masthead-text">
+      <h1>{{ person.name }}</h1>
+      {% if cv.headline %}<p class="headline">{{ cv.headline }}</p>{% endif %}
+      <p class="contact">
+        {%- if person.location %}{{ person.location }}{% endif %}
+        {%- if person.email %}{% if person.location %} | {% endif %}<a href="mailto:{{ person.email }}">{{ person.email }}</a>{% endif %}
+        {%- if person.phone %} | <a href="tel:{{ person.phone | replace(' ', '') }}">{{ person.phone }}</a>{% endif -%}
+      </p>
+      {% set urls = [person.get("linkedin"), person.get("github"), person.get("website")] | select | list %}
+      {% if urls %}
+      <p class="contact">
+        {%- for url in urls %}<a href="{{ url }}">{{ url | replace("https://", "") | replace("http://", "") | replace("www.", "") }}</a>{% if not loop.last %} | {% endif %}{% endfor -%}
+      </p>
+      {% endif %}
+      {% if (cv.show_work_permit and person.work_authorization) or (cv.show_availability and person.availability) %}
+      <p class="contact">
+        {% if cv.show_work_permit and person.work_authorization %}Work permit: {{ person.work_authorization }}{% endif %}
+        {% if cv.show_work_permit and person.work_authorization and cv.show_availability and person.availability %} | {% endif %}
+        {% if cv.show_availability and person.availability %}Availability: {{ person.availability }}{% endif %}
+      </p>
+      {% endif %}
+    </div>
+    {% if photo_uri %}<img class="photo" src="{{ photo_uri }}" alt="Portrait of {{ person.name }}" />{% endif %}
+  </header>
+
+  {% if cv.summary %}
+  <section>
+    <h2>Summary</h2>
+    <p>{{ cv.summary }}</p>
+  </section>
+  {% endif %}
+
+  {% if cv.skills %}
+  <section>
+    <h2>Skills</h2>
+    {% for group in cv.skills %}
+    <p class="skill-row"><span class="skill-cat">{{ group.category }}:</span> {{ group['items'] | join(", ") }}</p>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if cv.experience %}
+  <section>
+    <h2>Experience</h2>
+    {% for job in cv.experience %}
+    <div class="entry">
+      <h3>{{ job.title }}, {{ job.company }}</h3>
+      <p class="entry-meta">{{ job | range }}{% if job.location %} | {{ job.location }}{% endif %}</p>
+      {% if job.bullets %}
+      <ul>{% for b in job.bullets %}<li>{{ b }}</li>{% endfor %}</ul>
+      {% endif %}
+      {% if job.technologies %}<p class="tech">Tech: {{ job.technologies | join(", ") }}</p>{% endif %}
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if cv.projects %}
+  <section>
+    <h2>Projects</h2>
+    {% for p in cv.projects %}
+    <div class="entry">
+      <h3>{{ p.name }}{% if p.url %} <span class="entry-link">| <a href="{{ p.url }}">{{ p.url | replace("https://", "") }}</a></span>{% endif %}</h3>
+      {% if p.summary %}<p>{{ p.summary }}</p>{% endif %}
+      {% if p.bullets %}<ul>{% for b in p.bullets %}<li>{{ b }}</li>{% endfor %}</ul>{% endif %}
+      {% if p.technologies %}<p class="tech">Tech: {{ p.technologies | join(", ") }}</p>{% endif %}
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if cv.education %}
+  <section>
+    <h2>Education</h2>
+    {% for e in cv.education %}
+    <div class="entry">
+      <h3>{{ e.degree }}, {{ e.institution }}</h3>
+      <p class="entry-meta">{{ e | range }}{% if e.grade %} | {{ e.grade }}{% endif %}</p>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if cv.certifications %}
+  <section>
+    <h2>Certifications</h2>
+    <ul>{% for c in cv.certifications %}<li>{{ c.name }}{% if c.issuer %}, {{ c.issuer }}{% endif %}</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+
+  {% if cv.languages or cv.additional %}
+  <section>
+    <h2>Languages{% if cv.additional %} and More{% endif %}</h2>
+    {% if cv.languages %}
+    <p>{% for l in cv.languages %}{{ l.language }} ({{ l.proficiency }}){% if not loop.last %}, {% endif %}{% endfor %}</p>
+    {% endif %}
+    {% if cv.additional %}<ul>{% for a in cv.additional %}<li>{{ a }}</li>{% endfor %}</ul>{% endif %}
+  </section>
+  {% endif %}
+</body>
+</html>

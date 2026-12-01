@@ -1,0 +1,50 @@
+# First-time setup
+
+Runs once, when `configure.py --show` reports no config. Keep it to one
+round of questions; use the AskUserQuestion tool if it is available.
+
+## 1. Toolchain
+
+```bash
+python3 <skill>/scripts/setup_check.py
+```
+
+If anything is missing, say what and why (WeasyPrint turns the HTML into a
+tagged, text-based PDF that ATS parsers can read; Pango is its text
+engine), then with the user's consent:
+
+```bash
+python3 <skill>/scripts/setup_check.py --install
+```
+
+Pango is a system library the script cannot install for the user; it
+prints the right command (`brew install pango` on macOS). Never run `sudo`
+yourself.
+
+## 2. Questions
+
+Ask together, with these defaults:
+
+| Question | Default | Why it matters |
+|---|---|---|
+| Where should applications and your profile live? | `~/job-hunt` | Private data stays out of the plugin and any repo. Suggest a folder the user backs up. |
+| Which job market do you mainly apply in? | `default` (international English) | `de` adds German letter conventions, photo, work-permit line (markets.md). |
+| Include a photo? (only asked for `de`) | no | Customary in DACH, never elsewhere. Ask for the image path. |
+| City for the letter's date line? (only `de`) | from their location | "München, 01.12.2026". |
+
+## 3. Write it
+
+```bash
+python3 <skill>/scripts/configure.py --workspace <dir> --market <default|de> \
+    [--photo <path>|none] [--city <city>]
+```
+
+This writes `~/.cv-builder/config.json`, creates `<dir>/profile/`,
+`<dir>/applications/` and `<dir>/applications.csv`, and copies the photo
+into the profile folder. Re-run it any time to change a setting; unspecified
+options keep their values.
+
+## 4. Next
+
+If `<dir>/profile/career_profile.json` does not exist, continue with the
+profile (profile.md) before anything else.

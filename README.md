@@ -2,11 +2,16 @@
 
 **moko-forge** is a [Claude Code](https://claude.com/claude-code) plugin
 marketplace by Mohsin Kokab ([kokab.dev](https://kokab.dev)). It currently
-ships **demo-video**: an AI agent skill that turns any local code repository
-into a narrated, captioned demo video (MP4) — entirely on your machine, with
-free local text-to-speech (Kokoro-82M for English, Piper for German — or your
-own recorded voice), Puppeteer screen recording, and ffmpeg assembly. No API
-keys, no cloud uploads, no paid tiers.
+ships two plugins:
+
+- **demo-video**: an AI agent skill that turns any local code repository
+  into a narrated, captioned demo video (MP4) — entirely on your machine, with
+  free local text-to-speech (Kokoro-82M for English, Piper for German — or your
+  own recorded voice), Puppeteer screen recording, and ffmpeg assembly. No API
+  keys, no cloud uploads, no paid tiers.
+- **cv-builder**: tailors a CV, cover letter and email to one job posting
+  using only facts from your own career profile, renders ATS-readable PDFs,
+  and verifies every claim before handing over.
 
 This repository is a **plugin marketplace**: `.claude-plugin/marketplace.json`
 lists what it offers, and each plugin lives under `plugins/`.
@@ -19,6 +24,7 @@ want:
 ```
 /plugin marketplace add Mo-Ko/moko-forge
 /plugin install demo-video@moko-forge
+/plugin install cv-builder@moko-forge
 ```
 
 Check it worked with `/plugin` — installed plugins and the skills they bring
@@ -35,7 +41,11 @@ Update later, or work against a local checkout:
 
 ## Platform support
 
-**Today: macOS on Apple Silicon.** The plugin will *install* anywhere Claude Code
+**cv-builder** runs wherever Python 3.9+ and Pango do: macOS and Linux are
+covered by `setup_check.py`; Windows works with WeasyPrint's documented
+Windows setup.
+
+**demo-video: today macOS on Apple Silicon.** The plugin will *install* anywhere Claude Code
 runs, because installing is just fetching files. It will then stop at
 `setup_check.py` with a clear message rather than failing halfway through a
 render.
@@ -114,6 +124,29 @@ and installs it only with consent.
 
 See `plugins/demo-video/skills/demo-video/SKILL.md`.
 
+### cv-builder
+
+One job posting in, one tailored application out: CV and cover letter as
+tagged, ATS-readable PDFs, a short email to the hiring manager, and a private
+prep report. Built from a personal pipeline that was used for 100+ real
+applications, rewritten as a skill.
+
+**Skills in this plugin**
+
+| Skill | What it does | Say something like |
+|---|---|---|
+| `cv-builder` | Builds your career profile once, reads each posting for what the hiring team wants and fears, picks a positioning angle, writes and renders the application, and verifies style, facts and PDF parsing | *"tailor my CV for this job"*, *"write a cover letter for this posting"*, *"Anschreiben für diese Stelle"*, *"have I applied here before?"* |
+
+**It never invents.** Your `career_profile.json` is the only source of facts.
+`verify.py` rejects any employer, title, date, skill or number that is not in
+it, bans the stock phrases and dashes recruiters now read as AI-written, and
+reads the rendered PDF back as an ATS would. Markets: international English,
+or `de` with DIN 5008 letter conventions, optional photo, and work-permit line.
+
+Requirements are Python 3.9+ and Pango. See
+[`plugins/cv-builder/README.md`](plugins/cv-builder/README.md) and
+`plugins/cv-builder/skills/cv-builder/SKILL.md`.
+
 ## Contributing
 
 After cloning, wire up the repository's leak-guard hooks once (git does not
@@ -139,6 +172,8 @@ some of the tools it calls are copyleft.
 | kokoro, misaki, Kokoro-82M weights, transformers, puppeteer | Apache-2.0 |
 | soundfile, torch, numpy | BSD-3-Clause |
 | spaCy, woff2 | MIT |
+| WeasyPrint, Jinja2, pypdf (cv-builder) | BSD-3-Clause |
+| Pango (cv-builder, system library) | LGPL-2.1, dynamically loaded |
 
 | Copyleft | | How it is used |
 |---|---|---|

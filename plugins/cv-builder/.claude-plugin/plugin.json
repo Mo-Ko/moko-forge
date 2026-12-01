@@ -1,0 +1,17 @@
+{
+  "name": "cv-builder",
+  "description": "Tailor a CV, cover letter and recruiter email to one job posting, using only facts from your own career profile. Reads the hiring team, picks a positioning angle, writes in a plain human voice, renders ATS-readable PDFs, and checks every claim against the profile before calling it done.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Mohsin Kokab"
+  },
+  "homepage": "https://kokab.dev",
+  "keywords": [
+    "cv",
+    "resume",
+    "cover-letter",
+    "job-application",
+    "ats",
+    "career"
+  ]
+}
